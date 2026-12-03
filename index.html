@@ -372,7 +372,37 @@
             try {
                 if (typeof __firebase_config === 'undefined') return;
                 const firebaseConfig = JSON.parse(__firebase_config);
-// ... existing code ... -->
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+                const scoresRef = collection(db, 'artifacts', appId, 'public', 'data', 'procedure_quest_scores');
+                onSnapshot(scoresRef, (snapshot) => {
+                    const list = [];
+                    snapshot.forEach(doc => list.push(doc.data()));
+                    list.sort((a, b) => (b.score - a.score) || (b.timeLeft - a.timeLeft));
+                    if (list.length > 0) {
+                        leaderboardRecords = list;
+                        window.latestLeaderboard = list;
+                        renderLeaderboardViews();
+                    }
+                }, (err) => {
+                    console.debug("Leaderboard listener notice:", err);
+                });
+            } catch (e) {
+                console.debug("Offline/Local mode active:", e);
+            }
+        }
+
         window.savePlayerScoreToCloud = async function(record) {
             // Also keep local session fallback in case cloud is initializing
             leaderboardRecords.push(record);
@@ -381,15 +411,15 @@
             renderLeaderboardViews();
 
             // Kirim ke Google Spreadsheet jika URL Web App sudah diisi
-            if (GOOGLE_SHEET_WEBAPP_URL) {
+            if (GOOGLE_SHEET_WEBAPP_URL && GOOGLE_SHEET_WEBAPP_URL.startsWith("https://script.google.com")) {
                 try {
                     await fetch(GOOGLE_SHEET_WEBAPP_URL, {
                         method: 'POST',
                         mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify(record)
                     });
-                    setTimeout(loadFromGoogleSheet, 1500);
+                    setTimeout(loadFromGoogleSheet, 2000);
                 } catch (e) {
                     console.debug("Spreadsheet save notice:", e);
                 }
@@ -403,4 +433,1082 @@
                 console.debug("Score save notice:", e);
             }
         };
-// ... existing code ... -->
+
+        window.renderLeaderboardViews = function() {
+            const list = leaderboardRecords;
+            const totalBadge = document.getElementById('total-players-badge');
+            if (totalBadge) totalBadge.textContent = `${list.length} Siswa`;
+
+            // Render Top 3 Podium
+            const podiumEl = document.getElementById('podium-container');
+            if (podiumEl) {
+                const top1 = list[0];
+                const top2 = list[1];
+                const top3 = list[2];
+
+                const buildPodiumCard = (item, rank, trophy, heightClass, borderClass, bgClass) => {
+                    if (!item) {
+                        return `
+                        <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-3 ${heightClass} flex flex-col justify-center items-center opacity-50">
+                            <div class="text-2xl sm:text-3xl mb-1">${trophy}</div>
+                            <div class="text-xs font-bold text-slate-500">Juara ${rank}</div>
+                            <div class="text-[10px] text-slate-600">Menunggu Pahlawan</div>
+                        </div>`;
+                    }
+                    return `
+                    <div class="${bgClass} border-2 ${borderClass} rounded-2xl p-2.5 sm:p-3.5 ${heightClass} flex flex-col justify-between items-center shadow-lg">
+                        <div class="text-3xl sm:text-4xl drop-shadow">${trophy}</div>
+                        <div class="w-full">
+                            <div class="text-[10px] uppercase font-extrabold tracking-wider opacity-80">Juara ${rank}</div>
+                            <div class="font-bold text-xs sm:text-sm text-white truncate">${escapeHTML(item.name)}</div>
+                            <div class="text-[10px] text-slate-300">${escapeHTML(item.className)}</div>
+                        </div>
+                        <div class="bg-slate-950/80 px-2.5 py-0.5 rounded-full text-xs font-black text-amber-300">
+                            ${item.score} pts
+                        </div>
+                    </div>`;
+                };
+
+                podiumEl.innerHTML =
+                    buildPodiumCard(top2, 2, '🥈', 'h-36 sm:h-40', 'border-slate-400', 'bg-slate-800/90') +
+                    buildPodiumCard(top1, 1, '🏆', 'h-44 sm:h-48', 'border-amber-400', 'bg-gradient-to-b from-amber-900/70 to-slate-900') +
+                    buildPodiumCard(top3, 3, '🥉', 'h-32 sm:h-36', 'border-amber-700', 'bg-amber-950/50');
+            }
+
+            // Render Lists
+            const buildRowHTML = (item, idx) => {
+                const medal = idx === 0 ? '🏆' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                const statusBadge = item.rescued
+                    ? '<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">👸 Putri Selamat</span>'
+                    : '<span class="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full">⚔️ Bertempur</span>';
+                return `
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-900/60 rounded-xl">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-7 text-center font-black text-sm ${idx < 3 ? 'text-amber-300 text-base' : 'text-slate-400'}">${medal}</span>
+                        <div class="min-w-0">
+                            <div class="font-bold text-xs sm:text-sm text-white truncate">${escapeHTML(item.name)} <span class="text-slate-400 font-normal">(${escapeHTML(item.className)})</span></div>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                ${statusBadge}
+                                <span class="text-[10px] text-slate-400">Segel: ${item.solved}/15</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="font-black text-sm sm:text-base text-amber-400">${item.score}</div>
+                        <div class="text-[10px] text-slate-500">Sisa ${formatSec(item.timeLeft)}</div>
+                    </div>
+                </div>`;
+            };
+
+            const fullListEl = document.getElementById('full-leaderboard-list');
+            const endListEl = document.getElementById('end-leaderboard-list');
+            const htmlContent = list.length === 0
+                ? '<p class="text-xs text-slate-400 text-center py-6">Belum ada catatan skor. Jadilah pahlawan pertama!</p>'
+                : list.map((item, i) => buildRowHTML(item, i)).join('');
+
+            if (fullListEl) fullListEl.innerHTML = htmlContent;
+            if (endListEl) endListEl.innerHTML = htmlContent;
+        };
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+        function formatSec(sec) {
+            const m = Math.floor((sec || 0) / 60);
+            const s = (sec || 0) % 60;
+            return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+
+        initFirebase();
+    </script>
+
+    <!-- GAME LOGIC -->
+    <script>
+        // --- SOUND EFFECTS (Tone.js) ---
+        let audioReady = false;
+        function ensureAudio() {
+            if (!audioReady && typeof Tone !== 'undefined') {
+                Tone.start();
+                audioReady = true;
+            }
+        }
+        function playStepSound() {
+            try {
+                ensureAudio();
+                const s = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.005, decay: 0.04, sustain: 0, release: 0.04 } }).toDestination();
+                s.volume.value = -18;
+                s.triggerAttackRelease('G3', '32n');
+            } catch (e) {}
+        }
+        function playChestSound() {
+            try {
+                ensureAudio();
+                const s = new Tone.PolySynth(Tone.Synth).toDestination();
+                s.volume.value = -10;
+                s.triggerAttackRelease(['D5', 'F#5', 'A5'], '16n');
+            } catch (e) {}
+        }
+        function playWinSound() {
+            try {
+                ensureAudio();
+                const s = new Tone.PolySynth(Tone.Synth).toDestination();
+                s.volume.value = -8;
+                s.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n');
+            } catch (e) {}
+        }
+        function playJumpscareSound() {
+            try {
+                ensureAudio();
+                const noise = new Tone.NoiseSynth({
+                    noise: { type: 'brown' },
+                    envelope: { attack: 0.01, decay: 0.4, sustain: 0.1, release: 0.3 }
+                }).toDestination();
+                noise.volume.value = -4;
+                noise.triggerAttackRelease('4n');
+
+                const screech = new Tone.SawtoothOscillator('A2').toDestination();
+                screech.volume.value = -8;
+                screech.start();
+                screech.frequency.rampTo('C#5', 0.25);
+                setTimeout(() => screech.stop(), 420);
+            } catch (e) {}
+        }
+        function playWrongSound() {
+            try {
+                ensureAudio();
+                const s = new Tone.Synth({ oscillator: { type: 'sawtooth' } }).toDestination();
+                s.volume.value = -10;
+                s.triggerAttackRelease('C2', '4n');
+            } catch (e) {}
+        }
+
+        // --- 5 WORLDS THEME CONFIG ---
+        const WORLDS = [
+            { name: "Dunia 1: Cursed Forest", icon: "🌲", wallColor: "#14532d", floorColor: "#052e16", accent: "#4ade80", desc: "Hutan lebat penuh kabut tempat pasukan pertama Penyihir berjaga." },
+            { name: "Dunia 2: Misty Swamp", icon: "🌫️", wallColor: "#134e4a", floorColor: "#042f2e", accent: "#2dd4bf", desc: "Rawa beracun yang dipenuhi jebakan mantra kuno." },
+            { name: "Dunia 3: Crystal Cavern", icon: "💎", wallColor: "#312e81", floorColor: "#1e1b4b", accent: "#818cf8", desc: "Gua kristal bawah tanah yang memantulkan bayangan zombie." },
+            { name: "Dunia 4: Obsidian Lava", icon: "🌋", wallColor: "#7f1d1d", floorColor: "#450a0a", accent: "#f87171", desc: "Jembatan lahar panas sebelum gerbang utama Kastil Penyihir." },
+            { name: "Dunia 5: Witch's Citadel", icon: "🏰", wallColor: "#581c87", floorColor: "#3b0764", accent: "#e879f9", desc: "Menara puncak Penyihir! Bebaskan 3 segel terakhir untuk menyelamatkan Tuan Putri!" }
+        ];
+
+        // --- 15 PROCEDURE TEXT QUESTIONS (GRADE 10 SEMESTER 1) + BONUS ZOMBIE DUELS ---
+        const MAIN_QUESTIONS = [
+            // WORLD 1 (3 Questions)
+            {
+                type: 'mc',
+                topic: 'Social Function of Procedure Text',
+                prompt: 'What is the main communicative purpose (social function) of a Procedure Text?',
+                options: [
+                    'To tell how to make or operate something through a sequence of steps',
+                    'To entertain the reader with a fairy tale about a prince and a witch',
+                    'To describe the physical appearance of a castle in detail',
+                    'To retell past experiences during a holiday'
+                ],
+                answer: 0,
+                explanation: 'Procedure text bertujuan menjelaskan cara membuat atau mengoperasikan sesuatu secara berurutan.'
+            },
+            {
+                type: 'mc',
+                topic: 'Generic Structure',
+                prompt: 'Which sequence shows the correct Generic Structure of a Procedure Text?',
+                options: [
+                    'Orientation – Complication – Resolution',
+                    'Goal – Materials / Ingredients – Steps',
+                    'Identification – Description',
+                    'Thesis – Arguments – Reiteration'
+                ],
+                answer: 1,
+                explanation: 'Struktur umum Procedure Text adalah Goal (tujuan), Materials/Ingredients (alat/bahan), dan Steps (langkah-langkah).'
+            },
+            {
+                type: 'order',
+                topic: 'Teka-Teki Gulungan: How to Make Healthy Lemon Honey',
+                instruction: 'Susun potongan mantra resep berikut sesuai urutan yang benar (1 sampai 4)!',
+                items: [
+                    'First, squeeze half of a fresh lemon into a clean glass.',
+                    'Second, add two tablespoons of pure honey to the lemon juice.',
+                    'Next, pour warm water into the glass and stir well.',
+                    'Finally, serve the lemon honey drink while it is warm.'
+                ],
+                explanation: 'Urutan logis: peras lemon -> tambah madu -> tuang air hangat & aduk -> sajikan.'
+            },
+
+            // WORLD 2 (3 Questions)
+            {
+                type: 'mc',
+                topic: 'Imperative Verbs (Command Words)',
+                prompt: 'Complete the cooking instruction: "_______ the onions thinly before frying them in hot oil."',
+                options: ['Slice', 'Sliced', 'Slicing', 'Slices'],
+                answer: 0,
+                explanation: 'Imperative sentence (kalimat perintah) selalu diawali kata kerja dasar (Verb 1) seperti "Slice".'
+            },
+            {
+                type: 'mc',
+                topic: 'Temporal Conjunctions',
+                prompt: '"First, wash the rice. _______, put it into the rice cooker pan." Which connective best fits the blank?',
+                options: ['Next', 'Finally', 'Because', 'Although'],
+                answer: 0,
+                explanation: '"Next" digunakan untuk menyatakan langkah berikutnya setelah "First".'
+            },
+            {
+                type: 'order',
+                topic: 'Teka-Teki Gulungan: How to Wash Hands Properly',
+                instruction: 'Urutkan langkah mencuci tangan dari awal hingga akhir!',
+                items: [
+                    'Wet your hands with clean, running water.',
+                    'Apply enough soap to cover all hand surfaces.',
+                    'Rub your hands palm to palm and between fingers for 20 seconds.',
+                    'Rinse your hands well and dry them with a clean towel.'
+                ],
+                explanation: 'Basahi tangan -> beri sabun -> gosok 20 detik -> bilas & keringkan.'
+            },
+
+            // WORLD 3 (3 Questions)
+            {
+                type: 'mc',
+                topic: 'Reading Comprehension (Manual)',
+                passage: '<strong>How to Use a Blender Safely:</strong><br>1. Make sure the blender jar is clean and locked onto the base.<br>2. Put the ingredients inside and close the lid tightly.<br>3. Plug in the cord and press the speed button.<br>4. Unplug the blender before cleaning the blades.',
+                prompt: 'What must you do BEFORE cleaning the blender blades?',
+                options: [
+                    'Unplug the power cord from the socket',
+                    'Press the highest speed button',
+                    'Lock the jar onto the motor base',
+                    'Close the lid tightly'
+                ],
+                answer: 0,
+                explanation: 'Langkah ke-4 menyebutkan: "Unplug the blender before cleaning the blades."'
+            },
+            {
+                type: 'mc',
+                topic: 'Adverbs of Manner',
+                prompt: '"Pour the hot soup _______ into the bowl so you do not burn your hands."',
+                options: ['carefully', 'careful', 'careless', 'caring'],
+                answer: 0,
+                explanation: 'Adverb of manner (kata keterangan cara) "carefully" menjelaskan kata kerja "Pour".'
+            },
+            {
+                type: 'order',
+                topic: 'Teka-Teki Gulungan: How to Send an Email',
+                instruction: 'Susun urutan cara mengirim email secara tepat!',
+                items: [
+                    'Open your email application and click the "Compose" button.',
+                    'Type the recipient’s email address and write a clear subject.',
+                    'Write your message in the body field and attach any needed files.',
+                    'Click the "Send" button and wait for confirmation.'
+                ],
+                explanation: 'Buka & klik Compose -> isi alamat & subjek -> tulis isi pesan -> klik Send.'
+            },
+
+            // WORLD 4 (3 Questions)
+            {
+                type: 'mc',
+                topic: 'Action Verbs in Recipes',
+                prompt: 'Which of the following words is NOT an action verb commonly used in a recipe?',
+                options: ['Delicious', 'Chop', 'Boil', 'Stir'],
+                answer: 0,
+                explanation: '"Delicious" adalah kata sifat (adjective), sedangkan Chop, Boil, dan Stir adalah kata kerja aksi (action verbs).'
+            },
+            {
+                type: 'mc',
+                topic: 'Negative Imperative (Prohibition)',
+                prompt: 'How do you write a warning in a manual not to touch a hot surface?',
+                options: [
+                    'Do not touch the hot surface!',
+                    'Not touching the hot surface!',
+                    'Did not touch the hot surface!',
+                    'No touch the hot surface!'
+                ],
+                answer: 0,
+                explanation: 'Larangan dalam Procedure Text menggunakan pola "Do not / Don\'t + Verb 1".'
+            },
+            {
+                type: 'order',
+                topic: 'Teka-Teki Gulungan: How to Plant a Seed',
+                instruction: 'Susun tahapan menanam benih di dalam pot!',
+                items: [
+                    'Fill a small pot with fertile soil.',
+                    'Make a small hole in the center of the soil with your finger.',
+                    'Place the seed into the hole and cover it lightly with soil.',
+                    'Water the soil gently and place the pot in a sunny spot.'
+                ],
+                explanation: 'Isi pot dengan tanah -> buat lubang -> masukkan benih & tutup -> siram & jemur.'
+            },
+
+            // WORLD 5 (3 Questions - Final Citadel)
+            {
+                type: 'mc',
+                topic: 'Language Features of Procedure Text',
+                prompt: 'Which tense is predominantly used in Procedure Texts?',
+                options: [
+                    'Simple Present Tense',
+                    'Simple Past Tense',
+                    'Past Continuous Tense',
+                    'Past Perfect Tense'
+                ],
+                answer: 0,
+                explanation: 'Procedure text menggunakan Simple Present Tense dan kalimat imperatif (Verb 1).'
+            },
+            {
+                type: 'mc',
+                topic: 'Reading Comprehension (Tips)',
+                passage: '<strong>Tips to Stay Focused While Studying:</strong><br>• Keep your smartphone in silent mode.<br>• Prepare all books and stationery before starting.<br>• Take a 5-minute break after every 30 minutes of study.',
+                prompt: 'Why should we put our smartphone in silent mode according to the tips?',
+                options: [
+                    'To stay focused and avoid distractions while studying',
+                    'To save the battery of the smartphone',
+                    'To finish studying in five minutes',
+                    'To buy new books and stationery'
+                ],
+                answer: 0,
+                explanation: 'Judul teks menjelaskan tujuan tips tersebut adalah agar tetap fokus saat belajar.'
+            },
+            {
+                type: 'order',
+                topic: 'Segel Terakhir Penyihir: How to Brew the Antidote Potion',
+                instruction: 'Susun mantra ramuan penawar sihir untuk membebaskan Tuan Putri!',
+                items: [
+                    'First, boil pure spring water in a silver cauldron.',
+                    'Second, drop three glowing crystal leaves into the boiling water.',
+                    'Next, stir clockwise until the potion turns bright gold.',
+                    'Finally, sprinkle the potion onto the cage to break the witch’s spell!'
+                ],
+                explanation: 'Segel terakhir terbuka! Mantra penawar sihir berhasil diracik!'
+            }
+        ];
+
+        const ZOMBIE_QUESTIONS = [
+            {
+                type: 'mc',
+                topic: '⚔️ ZOMBIE DUEL: Imperative Verb',
+                prompt: 'To defeat the zombie, choose the correct imperative verb: "_______ the magic sword tightly!"',
+                options: ['Hold', 'Holding', 'Held', 'Holds'],
+                answer: 0,
+                explanation: 'Kalimat perintah diawali Verb 1: "Hold".'
+            },
+            {
+                type: 'mc',
+                topic: '⚔️ ZOMBIE DUEL: Connective Word',
+                prompt: 'Which word signals the LAST step in a procedure text?',
+                options: ['Finally', 'First', 'Second', 'Before'],
+                answer: 0,
+                explanation: '"Finally" digunakan untuk menandai langkah terakhir.'
+            },
+            {
+                type: 'mc',
+                topic: '⚔️ ZOMBIE DUEL: Part of Procedure Text',
+                prompt: '"2 eggs, 1 cup of flour, and a pinch of salt" belong to which section?',
+                options: ['Ingredients / Materials', 'Goal', 'Steps', 'Conclusion'],
+                answer: 0,
+                explanation: 'Daftar bahan masakan termasuk dalam bagian Ingredients / Materials.'
+            },
+            {
+                type: 'mc',
+                topic: '⚔️ ZOMBIE DUEL: Vocabulary',
+                prompt: 'What does the instruction "Beat the eggs" mean in a cooking recipe?',
+                options: ['Mix the eggs rapidly with a fork or whisk', 'Throw the eggs away', 'Boil the eggs for an hour', 'Freeze the eggs'],
+                answer: 0,
+                explanation: '"Beat the eggs" berarti mengocok telur hingga tercampur.'
+            }
+        ];
+
+        // --- MAZE & GAME STATE ---
+        const COLS = 13;
+        const ROWS = 13;
+        const GAME_DURATION_SECONDS = 12 * 60; // 12 Menit (720 detik)
+
+        let playerName = '';
+        let playerClass = '';
+        let currentWorldIdx = 0; // 0 to 4 (5 worlds)
+        let worldSolvedCount = 0; // 0 to 3 per world
+        let totalSolvedCount = 0; // 0 to 15 total
+        let score = 0;
+        let hearts = 5;
+        let timeLeft = GAME_DURATION_SECONDS;
+        let timerInterval = null;
+        let zombieInterval = null;
+        let gameActive = false;
+
+        let grid = [];
+        let player = { x: 1, y: 1 };
+        let chests = []; // 3 per world
+        let zombies = []; // patrolling zombies
+        let portal = { x: 11, y: 11, active: false };
+        let activeEncounter = null; // { mode: 'chest'|'zombie', index, question }
+        let userOrderSelection = [];
+        let questionLocked = false;
+
+        const canvas = document.getElementById('mazeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- NAVIGATION & START ---
+        function showScreen(id) {
+            ['screen-start', 'screen-explore', 'screen-question', 'screen-end', 'screen-leaderboard'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function openLeaderboardModal() {
+            if (window.renderLeaderboardViews) window.renderLeaderboardViews();
+            showScreen('screen-leaderboard');
+        }
+
+        function closeLeaderboardModal() {
+            if (gameActive) {
+                showScreen('screen-explore');
+            } else {
+                showScreen('screen-start');
+            }
+        }
+
+        function validateAndStart() {
+            const nameVal = document.getElementById('input-name').value.trim();
+            const classVal = document.getElementById('input-class').value.trim();
+            const errEl = document.getElementById('form-error');
+
+            if (!nameVal || !classVal) {
+                errEl.classList.remove('hidden');
+                return;
+            }
+            errEl.classList.add('hidden');
+            playerName = nameVal;
+            playerClass = classVal.toUpperCase();
+
+            ensureAudio();
+            startNewCampaign();
+        }
+
+        function startNewCampaign() {
+            currentWorldIdx = 0;
+            worldSolvedCount = 0;
+            totalSolvedCount = 0;
+            score = 0;
+            hearts = 5;
+            timeLeft = GAME_DURATION_SECONDS;
+            gameActive = true;
+
+            document.getElementById('hud').classList.remove('hidden');
+            setupWorld(0);
+            showScreen('screen-explore');
+            resizeCanvas();
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!gameActive) return;
+                timeLeft--;
+                updateHUD();
+                if (timeLeft <= 0) {
+                    finishCampaign(false, "Waktu 12 menit telah habis! Penyihir memperkuat segel menaranya.");
+                }
+            }, 1000);
+
+            clearInterval(zombieInterval);
+            zombieInterval = setInterval(() => {
+                if (!gameActive) return;
+                if (document.getElementById('screen-explore').classList.contains('hidden')) return;
+                moveZombies();
+            }, 650);
+        }
+
+        function setupWorld(worldIdx) {
+            currentWorldIdx = worldIdx;
+            worldSolvedCount = 0;
+            portal = { x: COLS - 2, y: ROWS - 2, active: false };
+            player = { x: 1, y: 1 };
+
+            generateMaze();
+
+            const openCells = [];
+            for (let r = 1; r < ROWS - 1; r++) {
+                for (let c = 1; c < COLS - 1; c++) {
+                    if (grid[r][c] === 0 && !(c === 1 && r === 1) && !(c === COLS - 2 && r === ROWS - 2)) {
+                        const dist = Math.abs(c - 1) + Math.abs(r - 1);
+                        if (dist >= 3) openCells.push({ x: c, y: r });
+                    }
+                }
+            }
+            openCells.sort(() => Math.random() - 0.5);
+
+            // 3 Chests for this world
+            chests = [];
+            for (let i = 0; i < 3; i++) {
+                const pos = openCells.pop() || { x: 3 + i * 2, y: 3 };
+                const qIndex = worldIdx * 3 + i;
+                chests.push({
+                    x: pos.x,
+                    y: pos.y,
+                    opened: false,
+                    qIndex: qIndex
+                });
+            }
+
+            // Spawn Zombies (2 in early worlds, 3 in later worlds)
+            const zombieCount = worldIdx >= 2 ? 3 : 2;
+            zombies = [];
+            for (let z = 0; z < zombieCount; z++) {
+                const zPos = openCells.pop() || { x: COLS - 3, y: 2 + z * 3 };
+                zombies.push({
+                    x: zPos.x,
+                    y: zPos.y,
+                    cooldown: 0
+                });
+            }
+
+            const wData = WORLDS[worldIdx];
+            document.getElementById('realm-banner').textContent = `${wData.icon} ${wData.name}`;
+            document.getElementById('map-toast').textContent = `Buka 3 Peti Segel (📦) di ${wData.name}!`;
+            updateHUD();
+            drawMaze();
+        }
+
+        function generateMaze() {
+            grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
+            function carve(x, y) {
+                grid[y][x] = 0;
+                const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]].sort(() => Math.random() - 0.5);
+                for (const [dx, dy] of dirs) {
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    if (nx > 0 && nx < COLS - 1 && ny > 0 && ny < ROWS - 1 && grid[ny][nx] === 1) {
+                        grid[y + dy / 2][x + dx / 2] = 0;
+                        carve(nx, ny);
+                    }
+                }
+            }
+            carve(1, 1);
+
+            // Add extra loops so player can dodge zombies smoothly
+            for (let i = 0; i < 14; i++) {
+                const rx = 2 + Math.floor(Math.random() * (COLS - 4));
+                const ry = 2 + Math.floor(Math.random() * (ROWS - 4));
+                grid[ry][rx] = 0;
+            }
+            grid[ROWS - 2][COLS - 2] = 0;
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-world').textContent = `🌍 Dunia ${currentWorldIdx + 1}/5`;
+            document.getElementById('hud-solved').textContent = totalSolvedCount;
+            document.getElementById('hud-score').textContent = score;
+            document.getElementById('hud-hearts').textContent = '❤️'.repeat(Math.max(0, hearts)) + '🖤'.repeat(Math.max(0, 5 - hearts));
+
+            const mins = Math.floor(timeLeft / 60);
+            const secs = timeLeft % 60;
+            document.getElementById('hud-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            const timerBox = document.getElementById('timer-box');
+            if (timeLeft <= 60) {
+                timerBox.classList.add('bg-red-950', 'text-red-300', 'border-red-500');
+            } else {
+                timerBox.classList.remove('bg-red-950', 'text-red-300', 'border-red-500');
+            }
+
+            const statusEl = document.getElementById('world-quest-status');
+            const barEl = document.getElementById('world-progress-bar');
+            const hintEl = document.getElementById('world-hint-text');
+
+            barEl.style.width = `${(worldSolvedCount / 3) * 100}%`;
+            if (portal.active) {
+                if (currentWorldIdx === 4) {
+                    statusEl.textContent = `👸 Tuan Putri Siap Dibebaskan!`;
+                    hintEl.textContent = `Masuk ke Portal Kastil (👸) di pojok kanan bawah!`;
+                } else {
+                    statusEl.textContent = `🌀 Portal Dimensi Terbuka!`;
+                    hintEl.textContent = `Segera masuk ke Portal (🌀) di pojok kanan bawah!`;
+                }
+            } else {
+                statusEl.textContent = `📦 Segel Dunia: ${worldSolvedCount} / 3`;
+                hintEl.textContent = `Buka semua 3 peti segel untuk membuka gerbang berikutnya.`;
+            }
+        }
+
+        // --- PLAYER & ZOMBIE MOVEMENT ---
+        function movePlayer(dx, dy) {
+            if (!gameActive) return;
+            if (document.getElementById('screen-explore').classList.contains('hidden')) return;
+
+            const nx = player.x + dx;
+            const ny = player.y + dy;
+
+            if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+            if (grid[ny][nx] === 1) return;
+
+            player.x = nx;
+            player.y = ny;
+            playStepSound();
+            drawMaze();
+
+            // Check Zombie collision
+            const hitZombieIdx = zombies.findIndex(z => z.x === player.x && z.y === player.y && z.cooldown <= 0);
+            if (hitZombieIdx !== -1) {
+                triggerZombieJumpscare(hitZombieIdx);
+                return;
+            }
+
+            // Check Chest collision
+            const chestIdx = chests.findIndex(c => c.x === player.x && c.y === player.y && !c.opened);
+            if (chestIdx !== -1) {
+                playChestSound();
+                openChestQuestion(chestIdx);
+                return;
+            }
+
+            // Check Portal collision
+            if (player.x === portal.x && player.y === portal.y) {
+                if (portal.active) {
+                    advanceToNextWorld();
+                } else {
+                    document.getElementById('map-toast').textContent = `🔒 Portal terkunci! Buka ${3 - worldSolvedCount} peti segel lagi!`;
+                }
+            }
+        }
+
+        function moveZombies() {
+            const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+            zombies.forEach((z, idx) => {
+                if (z.cooldown > 0) {
+                    z.cooldown--;
+                    return;
+                }
+                const validMoves = dirs
+                    .map(([dx, dy]) => ({ x: z.x + dx, y: z.y + dy }))
+                    .filter(pos => pos.x > 0 && pos.x < COLS - 1 && pos.y > 0 && pos.y < ROWS - 1 && grid[pos.y][pos.x] === 0);
+
+                if (validMoves.length > 0) {
+                    // 50% chance move toward player, 50% random patrol
+                    if (Math.random() < 0.5) {
+                        validMoves.sort((a, b) =>
+                            (Math.abs(a.x - player.x) + Math.abs(a.y - player.y)) -
+                            (Math.abs(b.x - player.x) + Math.abs(b.y - player.y))
+                        );
+                        z.x = validMoves[0].x;
+                        z.y = validMoves[0].y;
+                    } else {
+                        const pick = validMoves[Math.floor(Math.random() * validMoves.length)];
+                        z.x = pick.x;
+                        z.y = pick.y;
+                    }
+                }
+
+                if (z.x === player.x && z.y === player.y && z.cooldown <= 0) {
+                    triggerZombieJumpscare(idx);
+                }
+            });
+            drawMaze();
+        }
+
+        function triggerZombieJumpscare(zombieIdx) {
+            playJumpscareSound();
+            const overlay = document.getElementById('jumpscare-overlay');
+            const appEl = document.getElementById('app');
+            overlay.classList.remove('hidden');
+            appEl.classList.add('shake-hard');
+
+            zombies[zombieIdx].cooldown = 6;
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                appEl.classList.remove('shake-hard');
+                const zQ = ZOMBIE_QUESTIONS[Math.floor(Math.random() * ZOMBIE_QUESTIONS.length)];
+                openQuestionModal({ mode: 'zombie', index: zombieIdx, question: zQ });
+            }, 1300);
+        }
+
+        function advanceToNextWorld() {
+            if (currentWorldIdx >= 4) {
+                // Saved the Princess!
+                score += timeLeft * 2; // Time bonus
+                finishCampaign(true, "Luar biasa! Kamu menembus 5 dunia, mengalahkan Penyihir Kegelapan, dan menyelamatkan Tuan Putri!");
+                return;
+            }
+
+            playWinSound();
+            const nextIdx = currentWorldIdx + 1;
+            const nextWorld = WORLDS[nextIdx];
+            const overlay = document.getElementById('realm-overlay');
+            document.getElementById('realm-portal-icon').textContent = nextWorld.icon;
+            document.getElementById('realm-overlay-title').textContent = nextWorld.name.toUpperCase();
+            document.getElementById('realm-overlay-desc').textContent = nextWorld.desc;
+            overlay.classList.remove('hidden');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                setupWorld(nextIdx);
+            }, 2000);
+        }
+
+        // --- CANVAS RENDERING ---
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            if (!wrapper) return;
+            const size = wrapper.clientWidth;
+            if (size > 0) {
+                canvas.width = size;
+                canvas.height = size;
+                drawMaze();
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawMaze() {
+            if (!grid.length || !canvas.width) return;
+            const cellSize = canvas.width / COLS;
+            const wTheme = WORLDS[currentWorldIdx];
+
+            ctx.fillStyle = wTheme.floorColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Grid floor & walls
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const x = c * cellSize;
+                    const y = r * cellSize;
+                    if (grid[r][c] === 1) {
+                        ctx.fillStyle = wTheme.wallColor;
+                        ctx.fillRect(x, y, cellSize, cellSize);
+                        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+                        ctx.strokeRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
+                    } else {
+                        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+                        ctx.strokeRect(x, y, cellSize, cellSize);
+                    }
+                }
+            }
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `${Math.floor(cellSize * 0.68)}px serif`;
+
+            // Draw Portal / Princess
+            const px = portal.x * cellSize + cellSize / 2;
+            const py = portal.y * cellSize + cellSize / 2;
+            if (currentWorldIdx === 4) {
+                ctx.fillText(portal.active ? '👸' : '🔒', px, py);
+            } else {
+                ctx.fillText(portal.active ? '🌀' : '🚪', px, py);
+            }
+
+            // Draw Chests
+            chests.forEach(ch => {
+                const cx = ch.x * cellSize + cellSize / 2;
+                const cy = ch.y * cellSize + cellSize / 2;
+                ctx.fillText(ch.opened ? '✨' : '📦', cx, cy);
+            });
+
+            // Draw Zombies
+            zombies.forEach(z => {
+                const zx = z.x * cellSize + cellSize / 2;
+                const zy = z.y * cellSize + cellSize / 2;
+                ctx.fillText('🧟', zx, zy);
+            });
+
+            // Draw Prince
+            const plx = player.x * cellSize + cellSize / 2;
+            const ply = player.y * cellSize + cellSize / 2;
+            ctx.fillText('🤴', plx, ply);
+
+            // Torchlight mystery vignette
+            const grad = ctx.createRadialGradient(plx, ply, cellSize * 1.4, plx, ply, cellSize * 5.2);
+            grad.addColorStop(0, 'rgba(2, 6, 23, 0)');
+            grad.addColorStop(0.7, 'rgba(2, 6, 23, 0.55)');
+            grad.addColorStop(1, 'rgba(2, 6, 23, 0.92)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // --- QUESTION & PUZZLE SYSTEM ---
+        function openChestQuestion(chestIdx) {
+            const chest = chests[chestIdx];
+            const q = MAIN_QUESTIONS[chest.qIndex];
+            openQuestionModal({ mode: 'chest', index: chestIdx, question: q });
+        }
+
+        function openQuestionModal(encounter) {
+            activeEncounter = encounter;
+            questionLocked = false;
+            const q = encounter.question;
+
+            const badge = document.getElementById('q-badge');
+            const topic = document.getElementById('q-topic');
+            const icon = document.getElementById('q-icon');
+            const content = document.getElementById('q-content');
+            const feedback = document.getElementById('q-feedback');
+
+            feedback.classList.add('hidden');
+            content.innerHTML = '';
+
+            if (encounter.mode === 'zombie') {
+                badge.textContent = '⚔️ PERTARUNGAN ZOMBIE';
+                badge.className = 'inline-block bg-rose-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-md uppercase mb-1';
+                icon.textContent = '🧟‍♂️';
+            } else {
+                const globalNum = chests[encounter.index].qIndex + 1;
+                badge.textContent = `📜 Segel Dunia ${currentWorldIdx + 1} • Soal #${globalNum}/15`;
+                badge.className = 'inline-block bg-amber-500 text-slate-950 text-xs font-extrabold px-2.5 py-0.5 rounded-md uppercase mb-1';
+                icon.textContent = q.type === 'order' ? '🧩' : '📜';
+            }
+
+            topic.textContent = q.topic;
+
+            if (q.type === 'mc') {
+                if (q.passage) {
+                    const pBox = document.createElement('div');
+                    pBox.className = 'bg-slate-950/90 border border-indigo-500/40 rounded-2xl p-4 text-xs sm:text-sm text-slate-200 leading-relaxed';
+                    pBox.innerHTML = q.passage;
+                    content.appendChild(pBox);
+                }
+
+                const qText = document.createElement('p');
+                qText.className = 'text-sm sm:text-lg font-bold text-white leading-snug';
+                qText.textContent = q.prompt;
+                content.appendChild(qText);
+
+                const optsGrid = document.createElement('div');
+                optsGrid.className = 'grid grid-cols-1 gap-2.5 mt-2';
+                const letters = ['A', 'B', 'C', 'D'];
+
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'mc-opt-btn w-full text-left bg-slate-800/90 hover:bg-indigo-900/70 border border-slate-600 hover:border-amber-400 rounded-xl p-3.5 text-xs sm:text-sm text-slate-100 font-semibold transition flex items-start gap-3 cursor-pointer';
+                    btn.innerHTML = `<span class="bg-slate-950 text-amber-400 font-black px-2.5 py-0.5 rounded-lg border border-slate-700 shrink-0">${letters[idx]}</span><span>${opt}</span>`;
+                    btn.onclick = () => handleMCAnswer(idx, btn);
+                    optsGrid.appendChild(btn);
+                });
+                content.appendChild(optsGrid);
+            } else if (q.type === 'order') {
+                const inst = document.createElement('p');
+                inst.className = 'text-sm sm:text-base font-bold text-white';
+                inst.textContent = q.instruction;
+                content.appendChild(inst);
+
+                userOrderSelection = [];
+                const shuffled = q.items.map((text, originalIdx) => ({ text, originalIdx })).sort(() => Math.random() - 0.5);
+
+                const selectedBox = document.createElement('div');
+                selectedBox.id = 'order-selected-box';
+                selectedBox.className = 'bg-slate-950/90 border-2 border-dashed border-amber-500/40 rounded-2xl p-3.5 min-h-[120px] space-y-2';
+                selectedBox.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">Klik potongan kalimat di bawah secara berurutan (1 → 4)...</div>';
+                content.appendChild(selectedBox);
+
+                const poolBox = document.createElement('div');
+                poolBox.id = 'order-pool-box';
+                poolBox.className = 'grid grid-cols-1 gap-2';
+
+                shuffled.forEach((itemObj) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'order-pool-btn w-full text-left bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-xl p-3 text-xs sm:text-sm text-slate-100 font-medium transition cursor-pointer';
+                    btn.textContent = `📜 ${itemObj.text}`;
+                    btn.onclick = () => {
+                        if (questionLocked) return;
+                        btn.disabled = true;
+                        btn.classList.add('opacity-30', 'pointer-events-none');
+                        userOrderSelection.push(itemObj);
+                        renderOrderSelection();
+                    };
+                    poolBox.appendChild(btn);
+                });
+                content.appendChild(poolBox);
+
+                const actionRow = document.createElement('div');
+                actionRow.className = 'flex gap-2.5 justify-end pt-2';
+                actionRow.innerHTML = `
+                    <button onclick="resetOrderPuzzle()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl cursor-pointer">🔄 Ulangi Susunan</button>
+                    <button onclick="submitOrderPuzzle()" class="btn-royal text-slate-950 text-xs sm:text-sm font-black px-5 py-2.5 rounded-xl cursor-pointer">✨ Segel Mantra</button>
+                `;
+                content.appendChild(actionRow);
+            }
+
+            showScreen('screen-question');
+        }
+
+        function renderOrderSelection() {
+            const box = document.getElementById('order-selected-box');
+            if (!box) return;
+            if (userOrderSelection.length === 0) {
+                box.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">Klik potongan kalimat di bawah secara berurutan (1 → 4)...</div>';
+                return;
+            }
+            box.innerHTML = userOrderSelection.map((item, i) => `
+                <div class="bg-indigo-950/90 border border-amber-400/50 rounded-xl px-3 py-2 text-xs sm:text-sm text-amber-100 flex items-center gap-2.5">
+                    <span class="bg-amber-500 text-slate-950 font-black w-6 h-6 rounded-full flex items-center justify-center shrink-0">${i + 1}</span>
+                    <span>${item.text}</span>
+                </div>
+            `).join('');
+        }
+
+        function resetOrderPuzzle() {
+            if (questionLocked) return;
+            userOrderSelection = [];
+            document.querySelectorAll('.order-pool-btn').forEach(b => {
+                b.disabled = false;
+                b.classList.remove('opacity-30', 'pointer-events-none');
+            });
+            renderOrderSelection();
+        }
+
+        function submitOrderPuzzle() {
+            if (questionLocked) return;
+            const q = activeEncounter.question;
+            if (userOrderSelection.length < q.items.length) {
+                const fb = document.getElementById('q-feedback');
+                fb.textContent = '⚠️ Susun semua 4 langkah terlebih dahulu sebelum menyegel mantra!';
+                fb.className = 'mt-4 p-3 rounded-xl text-center font-semibold text-xs bg-amber-950/80 border border-amber-500 text-amber-200';
+                fb.classList.remove('hidden');
+                return;
+            }
+
+            const isCorrect = userOrderSelection.every((item, idx) => item.originalIdx === idx);
+            finalizeQuestionResult(isCorrect, q.explanation);
+        }
+
+        function handleMCAnswer(selectedIdx, btnEl) {
+            if (questionLocked) return;
+            const q = activeEncounter.question;
+            const isCorrect = selectedIdx === q.answer;
+
+            document.querySelectorAll('.mc-opt-btn').forEach((b, i) => {
+                b.disabled = true;
+                if (i === q.answer) {
+                    b.classList.add('bg-emerald-900/90', 'border-emerald-400', 'text-emerald-100');
+                } else if (i === selectedIdx && !isCorrect) {
+                    b.classList.add('bg-rose-900/90', 'border-rose-400', 'text-rose-100');
+                }
+            });
+
+            finalizeQuestionResult(isCorrect, q.explanation);
+        }
+
+        function finalizeQuestionResult(isCorrect, explanation) {
+            questionLocked = true;
+            const fb = document.getElementById('q-feedback');
+            fb.classList.remove('hidden');
+
+            if (isCorrect) {
+                playWinSound();
+                if (activeEncounter.mode === 'zombie') {
+                    score += 75;
+                    fb.innerHTML = `⚔️ <strong>ZOMBIE TERTEBAS! (+75 Poin)</strong><br>${explanation}`;
+                } else {
+                    score += 100;
+                    chests[activeEncounter.index].opened = true;
+                    worldSolvedCount++;
+                    totalSolvedCount++;
+                    if (worldSolvedCount >= 3) {
+                        portal.active = true;
+                    }
+                    fb.innerHTML = `✨ <strong>SEGEL TERBUKA! (+100 Poin)</strong><br>${explanation}`;
+                }
+                fb.className = 'mt-4 p-3.5 rounded-xl text-center font-semibold text-xs sm:text-sm bg-emerald-950/90 border border-emerald-400 text-emerald-200';
+                updateHUD();
+
+                setTimeout(() => {
+                    showScreen('screen-explore');
+                    drawMaze();
+                }, 1400);
+            } else {
+                playWrongSound();
+                hearts--;
+                updateHUD();
+
+                if (hearts <= 0) {
+                    fb.innerHTML = `💀 <strong>NYAWA PANGERAN HABIS!</strong><br>${explanation}`;
+                    fb.className = 'mt-4 p-3.5 rounded-xl text-center font-semibold text-xs sm:text-sm bg-rose-950/90 border border-rose-500 text-rose-200';
+                    setTimeout(() => {
+                        finishCampaign(false, "Nyawa Pangeran habis terkena kutukan Penyihir! Coba lagi untuk menyelamatkan Tuan Putri.");
+                    }, 1400);
+                } else {
+                    if (activeEncounter.mode === 'chest') {
+                        chests[activeEncounter.index].opened = true;
+                        worldSolvedCount++;
+                        totalSolvedCount++;
+                        if (worldSolvedCount >= 3) {
+                            portal.active = true;
+                        }
+                        updateHUD();
+                    }
+
+                    fb.innerHTML = `❌ <strong>JAWABAN KURANG TEPAT! (-1 ❤️)</strong> Segel terlewati — langsung menuju peta soal berikutnya...`;
+                    fb.className = 'mt-4 p-3.5 rounded-xl text-center font-semibold text-xs sm:text-sm bg-rose-950/90 border border-rose-500 text-rose-200';
+
+                    setTimeout(() => {
+                        showScreen('screen-explore');
+                        drawMaze();
+                    }, 1400);
+                }
+            }
+        }
+
+        // --- END CAMPAIGN & SAVE TO LEADERBOARD ---
+        function finishCampaign(rescued, message) {
+            gameActive = false;
+            clearInterval(timerInterval);
+            clearInterval(zombieInterval);
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('end-emoji').textContent = rescued ? '🤴❤️👸' : '🥀🏰🧙‍♀️';
+            document.getElementById('end-title').textContent = rescued ? 'PRINCESS RESCUED!' : 'QUEST FAILED';
+            document.getElementById('end-subtitle').textContent = message;
+
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-solved').textContent = `${totalSolvedCount}/15`;
+
+            const record = {
+                name: playerName,
+                className: playerClass,
+                score: score,
+                solved: totalSolvedCount,
+                timeLeft: timeLeft,
+                rescued: rescued,
+                timestamp: Date.now()
+            };
+
+            if (window.savePlayerScoreToCloud) {
+                window.savePlayerScoreToCloud(record);
+            }
+
+            // Estimate rank
+            const all = window.latestLeaderboard || [record];
+            const rankIdx = all.findIndex(r => r.name === record.name && r.timestamp === record.timestamp);
+            document.getElementById('final-rank-pos').textContent = `#${rankIdx !== -1 ? rankIdx + 1 : 1}`;
+
+            showScreen('screen-end');
+        }
+
+        function resetToHome() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            clearInterval(zombieInterval);
+            document.getElementById('hud').classList.add('hidden');
+            showScreen('screen-start');
+        }
+
+        // --- KEYBOARD & TOUCH SWIPE CONTROLS ---
+        document.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            if (document.getElementById('screen-explore').classList.contains('hidden')) return;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); movePlayer(0, -1); }
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); movePlayer(0, 1); }
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); movePlayer(-1, 0); }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); movePlayer(1, 0); }
+        });
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                movePlayer(dx > 0 ? 1 : -1, 0);
+            } else {
+                movePlayer(0, dy > 0 ? 1 : -1);
+            }
+        }, { passive: true });
+    </script>
+</body>
+</html>
