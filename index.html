@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knight's Quest: The Cursed Grimoire (Procedure Text)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        .font-medieval {
+            font-family: 'Cinzel', serif;
+        }
+        /* Custom Animations */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(234, 179, 8, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(234, 179, 8, 0.8); }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-8px, -4px) rotate(-2deg); }
+            20%, 40%, 60%, 80% { transform: translate(8px, 4px) rotate(2deg); }
+        }
+        @keyframes portalSpin {
+            0% { transform: rotate(0deg) scale(0.8); opacity: 0; }
+            50% { transform: rotate(180deg) scale(1.2); opacity: 1; }
+            100% { transform: rotate(360deg) scale(0.8); opacity: 0; }
+        }
+        @keyframes jumpscareZoom {
+            0% { transform: scale(0.1); opacity: 0; }
+            40% { transform: scale(1.3); opacity: 1; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        .animate-glow { animation: pulseGlow 2.5s infinite; }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        .portal-active { animation: portalSpin 2.5s ease-in-out forwards; }
+        .jumpscare-active { animation: jumpscareZoom 1.4s ease-out forwards; }
+        
+        /* World Themes */
+        .world-1 { background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%); }
+        .world-2 { background: radial-gradient(circle at center, #064e3b 0%, #022c22 100%); }
+        .world-3 { background: radial-gradient(circle at center, #4c1d95 0%, #1e1b4b 100%); }
+        .world-4 { background: radial-gradient(circle at center, #7f1d1d 0%, #270707 100%); }
+        .world-5 { background: radial-gradient(circle at center, #78350f 0%, #1c0a00 100%); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between world-1 transition-colors duration-1000" id="main-body">
+
+    <!-- JUMPSCARE OVERLAY -->
+    <div id="jumpscare-overlay" class="fixed inset-0 z-50 pointer-events-none hidden flex items-center justify-center bg-red-950/80 backdrop-blur-sm">
+        <div id="jumpscare-content" class="text-center">
+            <!-- Zombie SVG Jumpscare -->
+            <svg class="w-72 h-72 md:w-96 md:h-96 mx-auto text-red-500 drop-shadow-[0_0_35px_rgba(239,68,68,1)]" viewBox="0 0 200 200" fill="none">
+                <circle cx="100" cy="100" r="85" fill="#1a2e1a" stroke="#ef4444" stroke-width="6"/>
+                <!-- Glowing Red Eyes -->
+                <circle cx="65" cy="80" r="16" fill="#ef4444"/>
+                <circle cx="65" cy="80" r="5" fill="#fef08a"/>
+                <circle cx="135" cy="80" r="16" fill="#ef4444"/>
+                <circle cx="135" cy="80" r="5" fill="#fef08a"/>
+                <!-- Scars -->
+                <path d="M40 45 L80 65 M120 55 L165 40" stroke="#7f1d1d" stroke-width="5" stroke-linecap="round"/>
+                <!-- Screaming Mouth -->
+                <path d="M55 135 Q100 105 145 135 Q135 175 100 175 Q65 175 55 135 Z" fill="#450a0a" stroke="#ef4444" stroke-width="4"/>
+                <!-- Sharp Teeth -->
+                <polygon points="70,126 78,142 86,124" fill="#fef9c3"/>
+                <polygon points="100,122 108,140 116,123" fill="#fef9c3"/>
+                <polygon points="75,168 83,152 91,170" fill="#fef9c3"/>
+                <polygon points="110,169 118,153 126,167" fill="#fef9c3"/>
+            </svg>
+            <h2 class="font-medieval text-4xl md:text-6xl font-extrabold text-red-500 tracking-widest mt-4 drop-shadow-[0_4px_10px_rgba(0,0,0,1)]">ZOMBIE AMBUSH!</h2>
+            <p class="text-red-200 text-lg font-bold mt-2">-1 Nyawa! Hati-hati dengan kutukan penyihir!</p>
+        </div>
+    </div>
+
+    <!-- PORTAL TRANSITION OVERLAY -->
+    <div id="portal-overlay" class="fixed inset-0 z-40 hidden flex flex-col items-center justify-center bg-black/90 backdrop-blur-md">
+        <div id="portal-spinner" class="w-64 h-64 rounded-full border-8 border-dashed border-cyan-400 flex items-center justify-center shadow-[0_0_80px_rgba(34,211,238,0.8)]">
+            <div class="w-44 h-44 rounded-full border-8 border-dotted border-purple-500 flex items-center justify-center">
+                <span class="text-6xl">🌀</span>
+            </div>
+        </div>
+        <h2 id="portal-title" class="font-medieval text-3xl md:text-5xl text-cyan-300 font-bold mt-8 text-center px-4">MEMASUKI DIMENSI BARU...</h2>
+        <p id="portal-subtitle" class="text-slate-300 mt-2 text-lg text-center px-4">Bersiaplah menghadapi rintangan berikutnya!</p>
+    </div>
+
+    <!-- CUSTOM MESSAGE BOX (NO ALERT ALLOWED) -->
+    <div id="toast-box" class="fixed top-5 right-5 z-50 transform translate-x-full transition-transform duration-300 bg-slate-800 border-l-4 border-amber-500 text-white px-5 py-3 rounded-lg shadow-2xl flex items-center gap-3">
+        <span id="toast-icon" class="text-2xl">⚔️</span>
+        <div>
+            <h4 id="toast-title" class="font-bold text-sm text-amber-400">Pemberitahuan</h4>
+            <p id="toast-msg" class="text-xs text-slate-200">Pesan sistem.</p>
+        </div>
+    </div>
+
+    <!-- HEADER / NAVBAR -->
+    <header class="w-full bg-slate-900/80 backdrop-blur-md border-b border-slate-800 px-4 py-3 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="showScreen('welcome-screen')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-xl shadow-lg">
+                    👑
+                </div>
+                <div>
+                    <h1 class="font-medieval font-bold text-lg md:text-xl text-amber-400 leading-tight">KNIGHT'S QUEST</h1>
+                    <p class="text-[11px] text-slate-400">The Cursed Grimoire • Procedure Text</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openLeaderboard()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs md:text-sm font-semibold text-amber-300 flex items-center gap-1.5 transition">
+                    🏆 <span>Peringkat & Juara</span>
+                </button>
+                <button onclick="openTeacherModal()" class="px-3 py-2 rounded-xl bg-indigo-950 hover:bg-indigo-900 border border-indigo-700 text-xs md:text-sm font-semibold text-indigo-300 flex items-center gap-1.5 transition">
+                    🧙‍♂️ <span>Panel Guru</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-grow flex items-center justify-center p-4">
+
+        <!-- 1. WELCOME / LOGIN SCREEN -->
+        <section id="welcome-screen" class="w-full max-w-2xl bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-10 shadow-2xl text-center backdrop-blur-md">
+            <div class="inline-block px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold tracking-wider uppercase mb-4">
+                Petualangan Bahasa Inggris • 15 Misi • 5 Dunia
+            </div>
+            
+            <div class="text-6xl mb-4 animate-float">🤴⚔️🐉</div>
+            
+            <h2 class="font-medieval text-3xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-600 mb-4">
+                Selamatkan Tuan Putri!
+            </h2>
+            
+            <p class="text-slate-300 text-sm md:text-base leading-relaxed mb-6">
+                Tuan Putri telah diculik oleh Penyihir Kegelapan ke menara terkutuk! Kamu harus melewati <strong class="text-amber-400">5 Dunia Berbeda</strong> (15 soal <em>Procedure Text</em>). Setiap menyelesaikan <strong class="text-cyan-400">3 soal dalam 10 menit</strong>, portal dimensi akan membawamu ke dunia baru. Waspadai <strong class="text-red-400">Zombie Jumpscare</strong> dan pecahkan <strong class="text-purple-400">Teka-Teki Gerbang Sihir</strong>!
+            </p>
+
+            <!-- Player Registration Form -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 mb-6 text-left space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1.5">Nama Pangeran / Siswa</label>
+                    <input type="text" id="player-name" placeholder="Masukkan nama lengkapmu..." class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1.5">Kelas / Kelompok</label>
+                    <input type="text" id="player-class" placeholder="Contoh: IX-A / Kelompok 1" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-amber-500 transition">
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold text-lg tracking-wide shadow-lg animate-glow transition transform active:scale-95">
+                ⚔️ MULAI PETUALANGAN SEKARANG
+            </button>
+            <p class="text-xs text-slate-500 mt-3">*Suara efek aktif otomatis untuk pengalaman bermain yang lebih nyata.</p>
+        </section>
+
+        <!-- 2. GAMEPLAY SCREEN -->
+        <section id="game-screen" class="hidden w-full max-w-4xl space-y-4">
+            
+            <!-- Top HUD (World Info, Timer, Lives, Score) -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <!-- World Badge -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center gap-3">
+                    <span id="hud-world-icon" class="text-3xl">🏰</span>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">Dimensi Saat Ini</p>
+                        <p id="hud-world-name" class="text-xs md:text-sm font-bold text-cyan-400 truncate">Dunia 1: Kastil Awal</p>
+                    </div>
+                </div>
+
+                <!-- 10-Minute World Timer -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center gap-3">
+                    <span class="text-3xl">⏳</span>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">Waktu Dunia (10m)</p>
+                        <p id="hud-timer" class="text-base md:text-lg font-mono font-extrabold text-amber-400">10:00</p>
+                    </div>
+                </div>
+
+                <!-- Lives -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center gap-3">
+                    <span class="text-3xl">❤️</span>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">Nyawa Pangeran</p>
+                        <div id="hud-lives" class="text-sm md:text-base tracking-widest">❤️❤️❤️❤️❤️</div>
+                    </div>
+                </div>
+
+                <!-- Score & Progress -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center gap-3">
+                    <span class="text-3xl">✨</span>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">Skor & Soal</p>
+                        <p class="text-xs md:text-sm font-bold text-emerald-400"><span id="hud-score">0</span> Pts • <span id="hud-progress">1/15</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- World Stage & Visual Encounter Banner -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 md:p-7 shadow-2xl relative overflow-hidden">
+                <!-- Progress Bar per 3 Questions (Portal Charge) -->
+                <div class="mb-5">
+                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                        <span class="text-cyan-400">Energi Portal Dimensi Berikutnya</span>
+                        <span id="portal-charge-text" class="text-slate-300">Soal 1 dari 3 di Dunia ini</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="portal-charge-bar" class="h-full bg-gradient-to-r from-cyan-500 to-purple-500 transition-all duration-500" style="width: 33%"></div>
+                    </div>
+                </div>
+
+                <!-- Story / Encounter Box -->
+                <div id="encounter-box" class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 mb-5 flex flex-col md:flex-row items-center gap-4">
+                    <div id="enemy-avatar" class="text-5xl md:text-6xl bg-slate-900 p-4 rounded-2xl border border-slate-700 animate-float">
+                        🧟
+                    </div>
+                    <div class="text-center md:text-left">
+                        <span id="encounter-badge" class="inline-block px-2.5 py-0.5 rounded-md bg-red-500/20 text-red-400 text-[11px] font-bold uppercase mb-1">
+                            Penjaga Gerbang Zombie
+                        </span>
+                        <p id="encounter-story" class="text-xs md:text-sm text-slate-300 italic">
+                            "Grrr... Pecahkan mantra Procedure Text ini jika ingin melewati jembatan tengkorak, atau rasakan gigitanku!"
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Reading Passage (If applicable) -->
+                <div id="passage-container" class="hidden bg-amber-950/20 border border-amber-700/40 rounded-2xl p-4 mb-5">
+                    <h4 id="passage-title" class="font-medieval text-amber-400 font-bold text-sm md:text-base mb-2 border-b border-amber-800/50 pb-1">
+                        📜 Gulungan Kuno
+                    </h4>
+                    <div id="passage-text" class="text-xs md:text-sm text-slate-200 leading-relaxed whitespace-pre-line font-mono"></div>
+                </div>
+
+                <!-- Question Text -->
+                <div class="mb-5">
+                    <span class="text-xs font-bold text-amber-500 uppercase tracking-wider">Misi #<span id="q-number">1</span></span>
+                    <h3 id="question-text" class="text-base md:text-xl font-bold text-white mt-1 leading-snug">
+                        Memuat pertanyaan...
+                    </h3>
+                </div>
+
+                <!-- Answer Options (Multiple Choice) -->
+                <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Options injected via JS -->
+                </div>
+
+                <!-- Puzzle Input Container (For Riddle/Puzzle Questions) -->
+                <div id="puzzle-container" class="hidden space-y-3 bg-purple-950/30 border border-purple-700/50 p-4 rounded-2xl">
+                    <p class="text-xs text-purple-300 font-semibold">🔮 TEKA-TEKI GERBANG SIHIR: Susun atau ketik kata kunci yang tepat untuk membuka segel!</p>
+                    <div id="puzzle-scrambled" class="flex flex-wrap gap-2 my-2"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="puzzle-answer-input" placeholder="Ketik jawaban teka-teki di sini..." class="flex-grow px-4 py-3 rounded-xl bg-slate-900 border border-purple-600 text-white text-sm focus:outline-none">
+                        <button onclick="submitPuzzleAnswer()" class="px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 font-bold text-sm text-white transition">
+                            Buka Segel
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Feedback & Next Button -->
+                <div id="feedback-box" class="hidden mt-5 p-4 rounded-2xl border">
+                    <div class="flex items-start gap-3">
+                        <span id="feedback-icon" class="text-2xl">✅</span>
+                        <div class="flex-grow">
+                            <h4 id="feedback-title" class="font-bold text-sm md:text-base">Benar!</h4>
+                            <p id="feedback-explanation" class="text-xs md:text-sm text-slate-300 mt-1"></p>
+                        </div>
+                        <button onclick="nextQuestion()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs md:text-sm shrink-0 transition">
+                            Lanjut ➔
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. VICTORY / GAME OVER & PODIUM SCREEN -->
+        <section id="result-screen" class="hidden w-full max-w-4xl bg-slate-900/95 border border-slate-800 rounded-3xl p-6 md:p-10 shadow-2xl text-center">
+            <div id="result-emoji" class="text-6xl md:text-7xl mb-3 animate-bounce">👑👸🤴</div>
+            <h2 id="result-title" class="font-medieval text-3xl md:text-5xl font-extrabold text-amber-400 mb-2">
+                TUAN PUTRI BERHASIL DISELAMATKAN!
+            </h2>
+            <p id="result-subtitle" class="text-slate-300 text-sm md:text-base mb-6">
+                Penyihir kegelapan telah dikalahkan oleh kecerdasanmu dalam Procedure Text!
+            </p>
+
+            <!-- Player Final Stats Card -->
+            <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto bg-slate-950 border border-slate-800 rounded-2xl p-4 mb-8">
+                <div>
+                    <p class="text-[11px] text-slate-400 uppercase">Skor Akhir</p>
+                    <p id="final-score" class="text-2xl md:text-3xl font-extrabold text-amber-400">0</p>
+                </div>
+                <div>
+                    <p class="text-[11px] text-slate-400 uppercase">Jawaban Benar</p>
+                    <p id="final-correct" class="text-2xl md:text-3xl font-extrabold text-emerald-400">0/15</p>
+                </div>
+                <div>
+                    <p class="text-[11px] text-slate-400 uppercase">Peringkatmu</p>
+                    <p id="final-rank" class="text-2xl md:text-3xl font-extrabold text-cyan-400">#1</p>
+                </div>
+            </div>
+
+            <!-- TOP 3 CHAMPIONS PODIUM WITH TROPHIES -->
+            <div class="mb-8">
+                <h3 class="font-medieval text-xl md:text-2xl font-bold text-amber-300 mb-6">🏆 PODIUM JUARA KERAJAAN 🏆</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-3xl mx-auto">
+                    <!-- Rank 2 (Silver) -->
+                    <div class="order-2 md:order-1 bg-gradient-to-b from-slate-700/50 to-slate-900 border border-slate-500/50 rounded-2xl p-4 flex flex-col items-center">
+                        <div class="text-4xl mb-1">🥈</div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-600/40 text-slate-200 text-xs font-bold mb-2">JUARA 2</span>
+                        <h4 id="podium-2-name" class="font-bold text-base text-white truncate w-full">-</h4>
+                        <p id="podium-2-class" class="text-xs text-slate-400 mb-2">-</p>
+                        <p id="podium-2-score" class="font-mono font-extrabold text-lg text-slate-300">0 Pts</p>
+                    </div>
+
+                    <!-- Rank 1 (Gold) -->
+                    <div class="order-1 md:order-2 bg-gradient-to-b from-amber-500/30 to-slate-900 border-2 border-amber-400 rounded-2xl p-6 flex flex-col items-center shadow-[0_0_30px_rgba(251,191,36,0.25)] transform md:-translate-y-3">
+                        <div class="text-5xl mb-1 animate-float">🏆</div>
+                        <span class="px-3 py-0.5 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold mb-2">JUARA 1 • SANG KESATRIA</span>
+                        <h4 id="podium-1-name" class="font-bold text-lg text-amber-300 truncate w-full">-</h4>
+                        <p id="podium-1-class" class="text-xs text-amber-200/70 mb-2">-</p>
+                        <p id="podium-1-score" class="font-mono font-extrabold text-2xl text-amber-400">0 Pts</p>
+                    </div>
+
+                    <!-- Rank 3 (Bronze) -->
+                    <div class="order-3 bg-gradient-to-b from-orange-800/40 to-slate-900 border border-orange-600/50 rounded-2xl p-4 flex flex-col items-center">
+                        <div class="text-4xl mb-1">🥉</div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-orange-700/40 text-orange-200 text-xs font-bold mb-2">JUARA 3</span>
+                        <h4 id="podium-3-name" class="font-bold text-base text-white truncate w-full">-</h4>
+                        <p id="podium-3-class" class="text-xs text-slate-400 mb-2">-</p>
+                        <p id="podium-3-score" class="font-mono font-extrabold text-lg text-orange-300">0 Pts</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap justify-center gap-3">
+                <button onclick="openLeaderboard()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold text-sm text-amber-300 transition">
+                    📜 Lihat Semua Peringkat
+                </button>
+                <button onclick="resetAndPlayAgain()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 font-bold text-sm text-slate-950 transition">
+                    🔄 Main Lagi
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- LEADERBOARD MODAL (ALL PLAYERS & TROPHIES) -->
+    <div id="leaderboard-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🏆</span>
+                    <div>
+                        <h3 class="font-medieval font-bold text-lg text-amber-400">Papan Peringkat Kerajaan (Live)</h3>
+                        <p class="text-xs text-slate-400">Semua pemain dari berbagai perangkat terhubung secara langsung</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('leaderboard-modal')" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto flex-grow">
+                <div id="leaderboard-list" class="space-y-2.5">
+                    <p class="text-center text-slate-400 py-8">Memuat data peringkat...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TEACHER DASHBOARD MODAL -->
+    <div id="teacher-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-indigo-700/60 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-indigo-950/60">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🧙‍♂️</span>
+                    <div>
+                        <h3 class="font-medieval font-bold text-lg text-indigo-300">Panel Pantauan Guru</h3>
+                        <p class="text-xs text-indigo-200/70">Pantau skor, jumlah benar, dan progres semua siswa secara real-time</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('teacher-modal')" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <!-- Teacher Auth Gate -->
+            <div id="teacher-login-box" class="p-8 text-center max-w-md mx-auto">
+                <div class="text-5xl mb-3">🔐</div>
+                <h4 class="font-bold text-lg text-white mb-2">Masukkan Kode Akses Guru</h4>
+                <p class="text-xs text-slate-400 mb-4">Gunakan kode default: <span class="font-mono text-amber-400 font-bold">GURU123</span></p>
+                <input type="password" id="teacher-pin-input" placeholder="Masukkan PIN Guru..." class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-center text-white font-mono tracking-widest mb-3 focus:outline-none focus:border-indigo-500">
+                <button onclick="verifyTeacherPin()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm text-white transition">
+                    Buka Rekap Nilai Siswa
+                </button>
+            </div>
+
+            <!-- Teacher Data Table -->
+            <div id="teacher-dashboard-content" class="hidden p-5 overflow-y-auto flex-grow space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                    <div>
+                        <p class="text-xs text-slate-400">Total Siswa Bermain</p>
+                        <p id="teacher-total-students" class="text-2xl font-extrabold text-white">0 Siswa</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-400">Rata-rata Skor</p>
+                        <p id="teacher-avg-score" class="text-2xl font-extrabold text-emerald-400">0 Pts</p>
+                    </div>
+                    <button onclick="exportScoresCSV()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition">
+                        📥 Unduh Rekap Nilai (.CSV)
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto rounded-2xl border border-slate-800">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-950 text-slate-400 text-xs uppercase border-b border-slate-800">
+                                <th class="p-3">Rank</th>
+                                <th class="p-3">Nama Siswa</th>
+                                <th class="p-3">Kelas</th>
+                                <th class="p-3">Benar</th>
+                                <th class="p-3">Skor Akhir</th>
+                                <th class="p-3">Status Misi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-table-body" class="text-sm divide-y divide-slate-800">
+                            <!-- Rows injected dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="text-center py-3 text-[11px] text-slate-500 border-t border-slate-900/80">
+        Knight's Quest • Media Pembelajaran Interaktif Procedure Text • Multiplayer Real-Time
+    </footer>
+
+    <!-- FIREBASE & GAME ENGINE SCRIPT -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- FIREBASE SETUP (GLOBAL MULTIPLAYER LEADERBOARD) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'knights-quest-procedure-text';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let globalScores = [];
+
+        async function initFirebase() {
+            if (!firebaseConfig) return;
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user) {
+                        listenToLeaderboard();
+                    }
+                });
+            } catch (err) {
+                console.error("Firebase init error:", err);
+            }
+        }
+
+        function listenToLeaderboard() {
+            if (!db || !currentUser) return;
+            const scoresRef = collection(db, 'artifacts', appId, 'public', 'data', 'student_scores');
+            onSnapshot(scoresRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach((doc) => {
+                    list.push({ id: doc.id, ...doc.data() });
+                });
+                // Sort in JS memory: highest score first, then most correct answers
+                list.sort((a, b) => (b.score - a.score) || (b.correctCount - a.correctCount));
+                globalScores = list;
+                updatePodiumUI();
+                updateLeaderboardModal();
+                updateTeacherTable();
+            }, (error) => {
+                console.error("Firestore snapshot error:", error);
+            });
+        }
+
+        window.saveScoreToCloud = async function(playerData) {
+            // Also keep local fallback in memory if offline
+            globalScores.push(playerData);
+            globalScores.sort((a, b) => (b.score - a.score) || (b.correctCount - a.correctCount));
+            updatePodiumUI();
+
+            if (!db || !currentUser) return;
+            try {
+                const scoresRef = collection(db, 'artifacts', appId, 'public', 'data', 'student_scores');
+                await addDoc(scoresRef, {
+                    ...playerData,
+                    uid: currentUser.uid,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error("Error saving score:", err);
+            }
+        };
+
+        window.getGlobalScores = () => globalScores;
+
+        initFirebase();
+    </script>
+
+    <script>
+        // --- SOUND EFFECTS ENGINE (TONE.JS - NO EXTERNAL FILES) ---
+        let audioStarted = false;
+        async function initAudio() {
+            if (!audioStarted && typeof Tone !== 'undefined') {
+                await Tone.start();
+                audioStarted = true;
+            }
+        }
+
+        function playSound(type) {
+            if (!audioStarted || typeof Tone === 'undefined') return;
+            try {
+                if (type === 'correct') {
+                    const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "8n");
+                } else if (type === 'jumpscare') {
+                    const noise = new Tone.NoiseSynth({
+                        noise: { type: 'brown' },
+                        envelope: { attack: 0.01, decay: 0.6, sustain: 0.1, release: 0.4 }
+                    }).toDestination();
+                    const synth = new Tone.MembraneSynth().toDestination();
+                    noise.triggerAttackRelease("4n");
+                    synth.triggerAttackRelease("C1", "2n");
+                } else if (type === 'portal') {
+                    const synth = new Tone.AMSynth().toDestination();
+                    synth.triggerAttackRelease("A3", "2n");
+                    setTimeout(() => synth.triggerAttackRelease("E4", "2n"), 300);
+                    setTimeout(() => synth.triggerAttackRelease("A4", "2n"), 600);
+                } else if (type === 'victory') {
+                    const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n");
+                    setTimeout(() => synth.triggerAttackRelease(["D4", "F#4", "A4", "D5"], "2n"), 400);
+                }
+            } catch (e) {}
+        }
+
+        // --- 5 WORLDS CONFIGURATION (EVERY 3 QUESTIONS = NEW WORLD) ---
+        const WORLDS = [
+            {
+                id: 1,
+                name: "Dunia 1: Kastil Terkutuk",
+                icon: "🏰",
+                themeClass: "world-1",
+                portalTitle: "PORTAL HUTAN BERKABUT TERBUKA!",
+                portalSub: "Kamu berhasil menembus gerbang kastil! Bersiaplah memasuki Hutan Beracun..."
+            },
+            {
+                id: 2,
+                name: "Dunia 2: Hutan Beracun",
+                icon: "🌲",
+                themeClass: "world-2",
+                portalTitle: "PORTAL LEMBAH BAYANGAN TERBUKA!",
+                portalSub: "Ramuan penawar berhasil diracik! Sekarang menuju Lembah Kristal Ungu..."
+            },
+            {
+                id: 3,
+                name: "Dunia 3: Lembah Bayangan",
+                icon: "🔮",
+                themeClass: "world-3",
+                portalTitle: "PORTAL GUNUNG API NAGA TERBUKA!",
+                portalSub: "Teka-teki bayangan terpecahkan! Hati-hati dengan lahar panas di depan..."
+            },
+            {
+                id: 4,
+                name: "Dunia 4: Gunung Api Naga",
+                icon: "🌋",
+                themeClass: "world-4",
+                portalTitle: "PORTAL MENARA PENYIHIR TERBUKA!",
+                portalSub: "Tinggal 3 ujian terakhir sebelum menyelamatkan Tuan Putri di puncak menara!"
+            },
+            {
+                id: 5,
+                name: "Dunia 5: Menara Penyihir",
+                icon: "⚡",
+                themeClass: "world-5",
+                portalTitle: "SEGEL PENYIHIR HANCUR!",
+                portalSub: "Menuju singgasana Tuan Putri..."
+            }
+        ];
+
+        // --- 15 PROCEDURE TEXT QUESTIONS (WITH ZOMBIES & PUZZLES) ---
+        const QUESTIONS = [
+            // === DUNIA 1 (Soal 1 - 3) ===
+            {
+                world: 1,
+                type: "mcq",
+                enemy: "🧟",
+                badge: "Zombie Penjaga Gerbang",
+                story: "\"Grrr... Sebutkan tujuan utama dari gulungan mantra Procedure Text ini jika ingin lewat!\"",
+                passageTitle: "📜 How to Make a Healing Potion",
+                passage: "Goal: To restore 50 HP for wounded knights.\nIngredients:\n- 2 crushed moonberries\n- 1 cup of spring water\n- A pinch of dragon dust\nSteps:\n1. Boil the spring water in a cauldron.\n2. Add the crushed moonberries and stir well.\n3. Sprinkle dragon dust and let it cool.",
+                question: "What is the social function (purpose) of the text above?",
+                options: [
+                    "To describe the history of moonberries",
+                    "To tell how to make a healing potion step by step",
+                    "To entertain readers with a story about a dragon",
+                    "To persuade knights to buy spring water"
+                ],
+                correct: 1,
+                explanation: "Procedure text bertujuan untuk menjelaskan cara membuat atau melakukan sesuatu secara berurutan (step by step)."
+            },
+            {
+                world: 1,
+                type: "mcq",
+                enemy: "💀",
+                badge: "Tengkorak Penjaga Dapur",
+                story: "\"Krak-krak! Salah satu bagian struktur teks ini hilang. Temukan istilah yang tepat!\"",
+                question: "In the generic structure of a Procedure Text, the list of things or items needed to make something is called...",
+                options: [
+                    "Orientation",
+                    "Complication",
+                    "Materials / Ingredients",
+                    "Resolution"
+                ],
+                correct: 2,
+                explanation: "Struktur utama Procedure Text terdiri dari: Goal (Tujuan), Materials/Ingredients (Bahan/Alat), dan Steps (Langkah-langkah)."
+            },
+            {
+                world: 1,
+                type: "puzzle",
+                enemy: "🧙‍♀️",
+                badge: "Teka-Teki Gerbang Dimensi 1",
+                story: "\"Portal ke Dunia 2 terkunci! Susun huruf acak ini menjadi kata kerja perintah (Imperative Verb) yang berarti 'ADUK'!\"",
+                scrambledLetters: ["R", "I", "T", "S"],
+                question: "Teka-Teki Portal: Susun 4 huruf di atas menjadi kata kerja bahasa Inggris yang sering dipakai di Procedure Text untuk mengaduk cairan!",
+                answer: "STIR",
+                explanation: "Kata yang tepat adalah 'STIR' (aduk), salah satu action/imperative verb paling umum dalam resep."
+            },
+
+            // === DUNIA 2 (Soal 4 - 6) ===
+            {
+                world: 2,
+                type: "mcq",
+                enemy: "🧟‍♂️",
+                badge: "Zombie Rawa Beracun",
+                story: "\"Awas! Salah pilih kata kerja, maka racun rawa akan menyembur!\"",
+                passageTitle: "🧪 Antidote for Swamp Poison",
+                passage: "1. First, _____ three fresh mint leaves.\n2. Next, pour hot water over them.\n3. Finally, drink the mixture while warm.",
+                question: "Which imperative verb best completes step number 1?",
+                options: [
+                    "Crushing",
+                    "Crushed",
+                    "Crush",
+                    "To crush"
+                ],
+                correct: 2,
+                explanation: "Kalimat perintah (Imperative sentence) dalam Procedure Text selalu menggunakan kata kerja bentuk pertama (Verb 1) tanpa imbuhan: 'Crush'."
+            },
+            {
+                world: 2,
+                type: "mcq",
+                enemy: "🕷️",
+                badge: "Laba-Laba Raksasa",
+                story: "\"Ssshhh... Bacalah gulungan cara menyalakan obor hutan ini dengan teliti!\"",
+                passageTitle: "🔥 How to Light a Magic Torch",
+                passage: "Materials: A wooden stick, oil-soaked cloth, flint stone.\nSteps:\n- Wrap the cloth tightly around the top of the stick.\n- Strike the flint stone near the cloth to create sparks.\n- Hold the torch upright once the fire ignites.",
+                question: "What should you do right BEFORE striking the flint stone?",
+                options: [
+                    "Hold the torch upright",
+                    "Wrap the cloth tightly around the top of the stick",
+                    "Extinguish the fire with water",
+                    "Throw the wooden stick away"
+                ],
+                correct: 1,
+                explanation: "Berdasarkan langkah pertama, kain harus dililitkan terlebih dahulu pada ujung tongkat sebelum memercikkan api."
+            },
+            {
+                world: 2,
+                type: "puzzle",
+                enemy: "🗿",
+                badge: "Teka-Teki Batu Rune Dimensi 2",
+                story: "\"Batu Rune menghalangi portal! Temukan kata penghubung urutan (Temporal Conjunction) terakhir!\"",
+                scrambledLetters: ["L", "Y", "F", "I", "N", "A", "L"],
+                question: "Teka-Teki Portal: Kata keterangan waktu apa yang digunakan untuk mengawali langkah TERAKHIR dalam Procedure Text? (7 Huruf)",
+                answer: "FINALLY",
+                explanation: "'FINALLY' (akhirnya) digunakan untuk menandai langkah penutup dalam sebuah urutan prosedur."
+            },
+
+            // === DUNIA 3 (Soal 7 - 9) ===
+            {
+                world: 3,
+                type: "mcq",
+                enemy: "👻",
+                badge: "Arwah Lembah Bayangan",
+                story: "\"Huuuu... Temukan kata keterangan cara (Adverb of Manner) di dalam mantraku!\"",
+                question: "Look at this sentence: 'Pour the glowing liquid SLOWLY into the crystal bottle.' What is the function of the word 'SLOWLY'?",
+                options: [
+                    "As a noun (kata benda)",
+                    "As an adverb of manner (kata keterangan cara)",
+                    "As a temporal conjunction",
+                    "As the goal of the text"
+                ],
+                correct: 1,
+                explanation: "'Slowly' adalah Adverb of Manner yang menjelaskan bagaimana suatu tindakan dilakukan (dengan perlahan)."
+            },
+            {
+                world: 3,
+                type: "mcq",
+                enemy: "🧟‍♀️",
+                badge: "Zombie Penyihir Bayangan",
+                story: "\"Langkah-langkah untuk membuka peti harta ini teracak! Urutkan dengan benar!\"",
+                passageTitle: "🗝️ How to Unlock the Shadow Chest",
+                passage: "1. Turn the silver key clockwise twice.\n2. Insert the silver key into the keyhole.\n3. Lift the heavy lid carefully.\n4. Clean the dust off the keyhole.",
+                question: "What is the correct arrangement of the steps above?",
+                options: [
+                    "4 - 2 - 1 - 3",
+                    "2 - 4 - 1 - 3",
+                    "1 - 2 - 3 - 4",
+                    "4 - 1 - 2 - 3"
+                ],
+                correct: 0,
+                explanation: "Urutan logis: Bersihkan lubang kunci (4) -> Masukkan kunci (2) -> Putar kunci dua kali (1) -> Angkat tutup peti (3)."
+            },
+            {
+                world: 3,
+                type: "puzzle",
+                enemy: "🔮",
+                badge: "Teka-Teki Kristal Dimensi 3",
+                story: "\"Kristal Portal meminta kata kerja yang berarti 'TUANGKAN' untuk mengisi cawan sihir!\"",
+                scrambledLetters: ["U", "R", "P", "O"],
+                question: "Teka-Teki Portal: Susun 4 huruf ini menjadi kata kerja bahasa Inggris yang berarti 'tuangkan'!",
+                answer: "POUR",
+                explanation: "'POUR' berarti menuangkan cairan, kata kerja esensial dalam teks prosedur resep."
+            },
+
+            // === DUNIA 4 (Soal 10 - 12) ===
+            {
+                world: 4,
+                type: "mcq",
+                enemy: "🐉",
+                badge: "Naga Penjaga Kawah",
+                story: "\"ROOOAAAR! Baca manual perisai anti-api ini jika tidak ingin terbakar!\"",
+                passageTitle: "🛡️ How to Activate the Dragon Shield",
+                passage: "1. Grip the shield handle firmly with your left hand.\n2. Press the red ruby in the center.\n3. Do not touch the glowing edges while it is active.\n4. Shout 'IGNIS' to release the barrier.",
+                question: "What is PROHIBITED (dilarang) when the shield is active?",
+                options: [
+                    "Gripping the handle firmly",
+                    "Pressing the red ruby",
+                    "Touching the glowing edges",
+                    "Shouting the magic word"
+                ],
+                correct: 2,
+                explanation: "Pada langkah ke-3 tertulis 'Do not touch the glowing edges while it is active' (Dilarang menyentuh tepi yang menyala)."
+            },
+            {
+                world: 4,
+                type: "mcq",
+                enemy: "🧟",
+                badge: "Zombie Ksatria Hangus",
+                story: "\"Tenses apa yang dipakai dalam seluruh mantra Procedure Text, wahai Pangeran?\"",
+                question: "Which tense is predominantly used in writing a Procedure Text?",
+                options: [
+                    "Simple Past Tense",
+                    "Simple Present Tense",
+                    "Past Continuous Tense",
+                    "Future Perfect Tense"
+                ],
+                correct: 1,
+                explanation: "Procedure Text menggunakan Simple Present Tense karena menyatakan fakta instruksi dan kalimat perintah langsung."
+            },
+            {
+                world: 4,
+                type: "puzzle",
+                enemy: "🌋",
+                badge: "Teka-Teki Lahar Dimensi 4",
+                story: "\"Jembatan lahar hanya muncul jika kamu menebak sinonim kata 'CHOP' atau 'CUT INTO SMALL PIECES'!\"",
+                scrambledLetters: ["C", "I", "E", "D"],
+                question: "Teka-Teki Portal: Susun 4 huruf ini menjadi kata kerja yang berarti 'memotong dadu / kecil-kecil'!",
+                answer: "DICE",
+                explanation: "'DICE' berarti memotong bahan makanan menjadi bentuk dadu kecil."
+            },
+
+            // === DUNIA 5 (Soal 13 - 15 - FINAL BOSS) ===
+            {
+                world: 5,
+                type: "mcq",
+                enemy: "🧙‍♂️",
+                badge: "Penyihir Kegelapan (Tahap 1)",
+                story: "\"Hahaha! Kau sampai di menaraku! Tapi bisakah kau memahami teks manual pedang cahaya ini?\"",
+                passageTitle: "⚔️ How to Summon the Sword of Light",
+                passage: "Goal: To defeat the Dark Sorcerer.\nSteps:\nFirst, place the broken hilt on the golden altar. Second, pour three drops of phoenix tears onto it. After that, wait for ten seconds until the blade forms. Finally, pull the sword upward.",
+                question: "How long must the knight wait until the blade forms?",
+                options: [
+                    "Three seconds",
+                    "Ten seconds",
+                    "Ten minutes",
+                    "Until the sorcerer attacks"
+                ],
+                correct: 1,
+                explanation: "Disebutkan pada kalimat: 'wait for ten seconds until the blade forms' (tunggu selama sepuluh detik)."
+            },
+            {
+                world: 5,
+                type: "mcq",
+                enemy: "🧟‍♂️",
+                badge: "Jenderal Zombie Penyihir",
+                story: "\"Satu langkah lagi menuju singgasana Tuan Putri! Apa arti kata 'HILT' pada teks pedang tadi?\"",
+                question: "In the previous text ('place the broken hilt on the golden altar'), the word 'hilt' refers to...",
+                options: [
+                    "The sharp tip of a sword",
+                    "The handle of a sword",
+                    "The dark sorcerer's hat",
+                    "The princess's crown"
+                ],
+                correct: 1,
+                explanation: "'Hilt' adalah gagang atau pegangan pedang."
+            },
+            {
+                world: 5,
+                type: "puzzle",
+                enemy: "👑",
+                badge: "SEGEL TERAKHIR KURUNGAN TUAN PUTRI",
+                story: "\"Pangeran, tolong aku! Pecahkan kata sandi terakhir yang berarti 'CAMPURKAN' untuk menghancurkan kurungan ini!\"",
+                scrambledLetters: ["X", "I", "M"],
+                question: "Misi Terakhir: Susun 3 huruf ini menjadi kata kerja perintah yang berarti 'campurkan' untuk membebaskan Tuan Putri!",
+                answer: "MIX",
+                explanation: "'MIX' berarti mencampurkan bahan. Selamat! Kamu telah menguasai seluruh materi Procedure Text!"
+            }
+        ];
+
+        // --- GAME STATE ---
+        let gameState = {
+            playerName: "",
+            playerClass: "",
+            currentIndex: 0,
+            score: 0,
+            correctCount: 0,
+            lives: 5,
+            timeLeft: 600, // 10 minutes (600 seconds) per world (3 questions)
+            timerInterval: null,
+            isAnswered: false
+        };
+
+        // --- UI NAVIGATION HELPERS ---
+        function showScreen(screenId) {
+            ['welcome-screen', 'game-screen', 'result-screen'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function showToast(title, msg, icon = "⚔️") {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+            box.classList.remove('translate-x-full');
+            setTimeout(() => {
+                box.classList.add('translate-x-full');
+            }, 3200);
+        }
+
+        function openLeaderboard() {
+            document.getElementById('leaderboard-modal').classList.remove('hidden');
+            updateLeaderboardModal();
+        }
+
+        function openTeacherModal() {
+            document.getElementById('teacher-modal').classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // --- START GAME ---
+        async function startGame() {
+            const nameInput = document.getElementById('player-name').value.trim();
+            const classInput = document.getElementById('player-class').value.trim();
+
+            if (!nameInput) {
+                showToast("Nama Diperlukan", "Masukkan nama Pangeran/Siswa terlebih dahulu!", "⚠️");
+                return;
+            }
+
+            await initAudio();
+
+            gameState = {
+                playerName: nameInput,
+                playerClass: classInput || "Umum",
+                currentIndex: 0,
+                score: 0,
+                correctCount: 0,
+                lives: 5,
+                timeLeft: 600, // 10 minutes for World 1
+                timerInterval: null,
+                isAnswered: false
+            };
+
+            applyWorldTheme(1);
+            showScreen('game-screen');
+            startWorldTimer();
+            renderQuestion();
+        }
+
+        // --- 10-MINUTE WORLD TIMER ---
+        function startWorldTimer() {
+            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+            gameState.timeLeft = 600; // Reset to 10:00 for each world
+            updateTimerDisplay();
+
+            gameState.timerInterval = setInterval(() => {
+                gameState.timeLeft--;
+                updateTimerDisplay();
+
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(gameState.timerInterval);
+                    triggerJumpscare("Waktu 10 menit di dunia ini habis!");
+                    finishGame(false);
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(gameState.timeLeft / 60).toString().padStart(2, '0');
+            const secs = (gameState.timeLeft % 60).toString().padStart(2, '0');
+            const el = document.getElementById('hud-timer');
+            el.textContent = `${mins}:${secs}`;
+            if (gameState.timeLeft < 60) {
+                el.classList.add('text-red-500', 'animate-pulse');
+            } else {
+                el.classList.remove('text-red-500', 'animate-pulse');
+            }
+        }
+
+        // --- WORLD THEME & PORTAL TRANSITION ---
+        function applyWorldTheme(worldNum) {
+            const world = WORLDS[worldNum - 1] || WORLDS[0];
+            const body = document.getElementById('main-body');
+            body.className = `min-h-screen flex flex-col justify-between transition-colors duration-1000 ${world.themeClass}`;
+            
+            document.getElementById('hud-world-icon').textContent = world.icon;
+            document.getElementById('hud-world-name').textContent = world.name;
+        }
+
+        function triggerPortalTransition(nextWorldNum, callback) {
+            playSound('portal');
+            const prevWorld = WORLDS[nextWorldNum - 2] || WORLDS[0];
+            const overlay = document.getElementById('portal-overlay');
+            const spinner = document.getElementById('portal-spinner');
+            
+            document.getElementById('portal-title').textContent = prevWorld.portalTitle;
+            document.getElementById('portal-subtitle').textContent = prevWorld.portalSub;
+
+            overlay.classList.remove('hidden');
+            spinner.classList.add('portal-active');
+
+            setTimeout(() => {
+                spinner.classList.remove('portal-active');
+                overlay.classList.add('hidden');
+                applyWorldTheme(nextWorldNum);
+                startWorldTimer(); // Fresh 10 minutes for the new world!
+                if (callback) callback();
+            }, 2400);
+        }
+
+        // --- ZOMBIE JUMPSCARE EFFECT ---
+        function triggerJumpscare(customMsg) {
+            playSound('jumpscare');
+            const overlay = document.getElementById('jumpscare-overlay');
+            const content = document.getElementById('jumpscare-content');
+            const body = document.getElementById('main-body');
+
+            overlay.classList.remove('hidden');
+            content.classList.add('jumpscare-active');
+            body.classList.add('animate-shake');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                content.classList.remove('jumpscare-active');
+                body.classList.remove('animate-shake');
+            }, 1450);
+        }
+
+        // --- RENDER QUESTION ---
+        function renderQuestion() {
+            gameState.isAnswered = false;
+            const q = QUESTIONS[gameState.currentIndex];
+            const questionInWorld = (gameState.currentIndex % 3) + 1;
+
+            // Update HUD
+            document.getElementById('hud-score').textContent = gameState.score;
+            document.getElementById('hud-progress').textContent = `${gameState.currentIndex + 1}/15`;
+            document.getElementById('hud-lives').textContent = "❤️".repeat(Math.max(0, gameState.lives)) + "🖤".repeat(Math.max(0, 5 - gameState.lives));
+
+            // Portal Charge Bar (1/3, 2/3, 3/3)
+            document.getElementById('portal-charge-text').textContent = `Soal ${questionInWorld} dari 3 di Dunia ini`;
+            document.getElementById('portal-charge-bar').style.width = `${(questionInWorld / 3) * 100}%`;
+
+            // Enemy & Story
+            document.getElementById('enemy-avatar').textContent = q.enemy;
+            document.getElementById('encounter-badge').textContent = q.badge;
+            document.getElementById('encounter-story').textContent = q.story;
+
+            // Passage
+            const passageBox = document.getElementById('passage-container');
+            if (q.passage) {
+                passageBox.classList.remove('hidden');
+                document.getElementById('passage-title').textContent = q.passageTitle;
+                document.getElementById('passage-text').textContent = q.passage;
+            } else {
+                passageBox.classList.add('hidden');
+            }
+
+            // Question
+            document.getElementById('q-number').textContent = gameState.currentIndex + 1;
+            document.getElementById('question-text').textContent = q.question;
+
+            // Reset Feedback
+            document.getElementById('feedback-box').classList.add('hidden');
+
+            // Render MCQ vs Puzzle
+            const optContainer = document.getElementById('options-container');
+            const puzzleContainer = document.getElementById('puzzle-container');
+
+            if (q.type === 'mcq') {
+                optContainer.classList.remove('hidden');
+                puzzleContainer.classList.add('hidden');
+                optContainer.innerHTML = '';
+
+                const labels = ['A', 'B', 'C', 'D'];
+                q.options.forEach((optText, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "option-btn text-left p-4 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-amber-500 transition flex items-center gap-3 group";
+                    btn.innerHTML = `
+                        <span class="w-8 h-8 rounded-lg bg-slate-800 group-hover:bg-amber-500 group-hover:text-slate-950 font-bold text-xs flex items-center justify-center shrink-0 transition">${labels[idx]}</span>
+                        <span class="text-xs md:text-sm text-slate-200 font-medium">${optText}</span>
+                    `;
+                    btn.onclick = () => handleMCQAnswer(idx, btn);
+                    optContainer.appendChild(btn);
+                });
+            } else {
+                // Puzzle Mode
+                optContainer.classList.add('hidden');
+                puzzleContainer.classList.remove('hidden');
+                document.getElementById('puzzle-answer-input').value = '';
+                
+                const letterBox = document.getElementById('puzzle-scrambled');
+                letterBox.innerHTML = '';
+                q.scrambledLetters.forEach(char => {
+                    const tile = document.createElement('button');
+                    tile.type = "button";
+                    tile.className = "w-11 h-11 rounded-xl bg-purple-800 hover:bg-purple-600 border border-purple-400 font-medieval font-extrabold text-lg text-white shadow-md transition transform active:scale-90";
+                    tile.textContent = char;
+                    tile.onclick = () => {
+                        const inp = document.getElementById('puzzle-answer-input');
+                        inp.value += char;
+                    };
+                    letterBox.appendChild(tile);
+                });
+            }
+        }
+
+        // --- HANDLE ANSWERS ---
+        function handleMCQAnswer(selectedIdx, btnElement) {
+            if (gameState.isAnswered) return;
+            gameState.isAnswered = true;
+
+            const q = QUESTIONS[gameState.currentIndex];
+            const isCorrect = selectedIdx === q.correct;
+            const allBtns = document.querySelectorAll('.option-btn');
+
+            allBtns.forEach((b, idx) => {
+                b.disabled = true;
+                if (idx === q.correct) {
+                    b.classList.remove('bg-slate-950', 'border-slate-700');
+                    b.classList.add('bg-emerald-950/80', 'border-emerald-500');
+                } else if (idx === selectedIdx && !isCorrect) {
+                    b.classList.remove('bg-slate-950', 'border-slate-700');
+                    b.classList.add('bg-red-950/80', 'border-red-500');
+                }
+            });
+
+            processResult(isCorrect, q.explanation);
+        }
+
+        function submitPuzzleAnswer() {
+            if (gameState.isAnswered) return;
+            const q = QUESTIONS[gameState.currentIndex];
+            const userAns = document.getElementById('puzzle-answer-input').value.trim().toUpperCase();
+
+            if (!userAns) {
+                showToast("Isi Jawaban", "Ketik atau klik huruf teka-teki terlebih dahulu!", "🔮");
+                return;
+            }
+
+            gameState.isAnswered = true;
+            const isCorrect = userAns === q.answer.toUpperCase();
+            processResult(isCorrect, q.explanation);
+        }
+
+        function processResult(isCorrect, explanation) {
+            const fbBox = document.getElementById('feedback-box');
+            const fbIcon = document.getElementById('feedback-icon');
+            const fbTitle = document.getElementById('feedback-title');
+            const fbExp = document.getElementById('feedback-explanation');
+
+            fbBox.classList.remove('hidden', 'bg-emerald-950/50', 'border-emerald-600', 'bg-red-950/50', 'border-red-600');
+
+            if (isCorrect) {
+                playSound('correct');
+                // Bonus points for remaining time
+                const timeBonus = Math.floor(gameState.timeLeft / 30);
+                const pointsEarned = 100 + timeBonus;
+                gameState.score += pointsEarned;
+                gameState.correctCount++;
+
+                fbBox.classList.add('bg-emerald-950/50', 'border-emerald-600');
+                fbIcon.textContent = "⚔️";
+                fbTitle.textContent = `Serangan Tepat! (+${pointsEarned} Poin)`;
+                fbTitle.className = "font-bold text-sm md:text-base text-emerald-400";
+            } else {
+                gameState.lives--;
+                triggerJumpscare();
+
+                fbBox.classList.add('bg-red-950/50', 'border-red-600');
+                fbIcon.textContent = "💀";
+                fbTitle.textContent = "Jawaban Salah! Zombie Menyerang (-1 Nyawa)";
+                fbTitle.className = "font-bold text-sm md:text-base text-red-400";
+            }
+
+            document.getElementById('hud-score').textContent = gameState.score;
+            document.getElementById('hud-lives').textContent = "❤️".repeat(Math.max(0, gameState.lives)) + "🖤".repeat(Math.max(0, 5 - gameState.lives));
+            fbExp.textContent = explanation;
+        }
+
+        // --- NEXT QUESTION / WORLD PORTAL CHECK ---
+        function nextQuestion() {
+            if (gameState.lives <= 0) {
+                finishGame(false);
+                return;
+            }
+
+            gameState.currentIndex++;
+
+            // Finished all 15 questions?
+            if (gameState.currentIndex >= QUESTIONS.length) {
+                finishGame(true);
+                return;
+            }
+
+            // Every 3 questions (index 3, 6, 9, 12), enter a NEW WORLD via Portal!
+            if (gameState.currentIndex % 3 === 0) {
+                const nextWorldNum = Math.floor(gameState.currentIndex / 3) + 1;
+                triggerPortalTransition(nextWorldNum, () => {
+                    renderQuestion();
+                });
+            } else {
+                renderQuestion();
+            }
+        }
+
+        // --- FINISH GAME & SAVE TO MULTIPLAYER LEADERBOARD ---
+        async function finishGame(isVictory) {
+            clearInterval(gameState.timerInterval);
+            showScreen('result-screen');
+
+            if (isVictory) {
+                playSound('victory');
+                document.getElementById('result-emoji').textContent = "👑👸🤴";
+                document.getElementById('result-title').textContent = "TUAN PUTRI BERHASIL DISELAMATKAN!";
+                document.getElementById('result-subtitle').textContent = `Luar biasa, Pangeran ${gameState.playerName}! Kamu menaklukkan 5 Dunia Procedure Text!`;
+            } else {
+                document.getElementById('result-emoji').textContent = "🪦🧟‍♂️";
+                document.getElementById('result-title').textContent = "MISI GAGAL • TERJEBAK KUTUKAN";
+                document.getElementById('result-subtitle').textContent = "Nyawa Pangeran habis! Pelajari lagi Procedure Text dan coba selamatkan Tuan Putri kembali.";
+            }
+
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('final-correct').textContent = `${gameState.correctCount}/15`;
+
+            const record = {
+                name: gameState.playerName,
+                studentClass: gameState.playerClass,
+                score: gameState.score,
+                correctCount: gameState.correctCount,
+                status: isVictory ? "Menyelamatkan Putri 👑" : "Gugur di Misi 💀"
+            };
+
+            if (window.saveScoreToCloud) {
+                await window.saveScoreToCloud(record);
+            }
+
+            updatePodiumUI();
+        }
+
+        function updatePodiumUI() {
+            const scores = window.getGlobalScores ? window.getGlobalScores() : [];
+            
+            // Calculate current player's rank
+            const rankIdx = scores.findIndex(s => s.name === gameState.playerName && s.score === gameState.score);
+            document.getElementById('final-rank').textContent = rankIdx !== -1 ? `#${rankIdx + 1}` : "-";
+
+            // Fill Top 3 Podium
+            for (let i = 1; i <= 3; i++) {
+                const player = scores[i - 1];
+                document.getElementById(`podium-${i}-name`).textContent = player ? player.name : "Belum Ada";
+                document.getElementById(`podium-${i}-class`).textContent = player ? player.studentClass : "-";
+                document.getElementById(`podium-${i}-score`).textContent = player ? `${player.score} Pts` : "0 Pts";
+            }
+        }
+
+        function updateLeaderboardModal() {
+            const scores = window.getGlobalScores ? window.getGlobalScores() : [];
+            const container = document.getElementById('leaderboard-list');
+
+            if (scores.length === 0) {
+                container.innerHTML = `<p class="text-center text-slate-400 py-8">Belum ada kesatria yang menyelesaikan misi. Jadilah yang pertama!</p>`;
+                return;
+            }
+
+            container.innerHTML = scores.map((s, idx) => {
+                let badge = `<span class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold text-xs flex items-center justify-center">#${idx + 1}</span>`;
+                let rowStyle = "bg-slate-950 border-slate-800";
+
+                if (idx === 0) {
+                    badge = `<span class="text-2xl">🏆</span>`;
+                    rowStyle = "bg-amber-950/30 border-amber-500/60";
+                } else if (idx === 1) {
+                    badge = `<span class="text-2xl">🥈</span>`;
+                    rowStyle = "bg-slate-800/60 border-slate-400/50";
+                } else if (idx === 2) {
+                    badge = `<span class="text-2xl">🥉</span>`;
+                    rowStyle = "bg-orange-950/30 border-orange-600/50";
+                }
+
+                return `
+                    <div class="flex items-center justify-between p-3.5 rounded-2xl border ${rowStyle}">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 flex justify-center">${badge}</div>
+                            <div>
+                                <h4 class="font-bold text-sm text-white">${s.name}</h4>
+                                <p class="text-xs text-slate-400">${s.studentClass} • Benar: ${s.correctCount}/15</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="font-mono font-extrabold text-base text-amber-400">${s.score} Pts</span>
+                            <p class="text-[10px] text-slate-400">${s.status || ''}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- TEACHER DASHBOARD FUNCTIONS ---
+        function verifyTeacherPin() {
+            const pin = document.getElementById('teacher-pin-input').value.trim();
+            if (pin === "GURU123") {
+                document.getElementById('teacher-login-box').classList.add('hidden');
+                document.getElementById('teacher-dashboard-content').classList.remove('hidden');
+                updateTeacherTable();
+                showToast("Akses Guru Dibuka", "Selamat datang di Panel Rekap Nilai Siswa.", "🧙‍♂️");
+            } else {
+                showToast("PIN Salah", "Gunakan PIN default: GURU123", "❌");
+            }
+        }
+
+        function updateTeacherTable() {
+            const scores = window.getGlobalScores ? window.getGlobalScores() : [];
+            const tbody = document.getElementById('teacher-table-body');
+            
+            document.getElementById('teacher-total-students').textContent = `${scores.length} Siswa`;
+            const avg = scores.length ? Math.round(scores.reduce((acc, s) => acc + s.score, 0) / scores.length) : 0;
+            document.getElementById('teacher-avg-score').textContent = `${avg} Pts`;
+
+            if (scores.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada data nilai siswa masuk.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = scores.map((s, idx) => `
+                <tr class="hover:bg-slate-800/50 transition">
+                    <td class="p-3 font-bold text-amber-400">#${idx + 1}</td>
+                    <td class="p-3 font-semibold text-white">${s.name}</td>
+                    <td class="p-3 text-slate-300">${s.studentClass}</td>
+                    <td class="p-3 text-emerald-400 font-bold">${s.correctCount}/15</td>
+                    <td class="p-3 font-mono font-bold text-amber-300">${s.score}</td>
+                    <td class="p-3 text-xs text-slate-300">${s.status || 'Selesai'}</td>
+                </tr>
+            `).join('');
+        }
+
+        function exportScoresCSV() {
+            const scores = window.getGlobalScores ? window.getGlobalScores() : [];
+            if (scores.length === 0) {
+                showToast("Data Kosong", "Belum ada nilai siswa untuk diunduh.", "⚠️");
+                return;
+            }
+
+            let csv = "Peringkat,Nama Siswa,Kelas,Jawaban Benar,Skor Akhir,Status\n";
+            scores.forEach((s, idx) => {
+                csv += `${idx + 1},"${s.name}","${s.studentClass}",${s.correctCount}/15,${s.score},"${s.status || 'Selesai'}"\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Rekap_Nilai_Procedure_Text.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetAndPlayAgain() {
+            applyWorldTheme(1);
+            showScreen('welcome-screen');
+        }
+    </script>
+</body>
+</html>
